@@ -17,7 +17,7 @@ class ApiException implements Exception {
 /// The backend is the single source of truth; nothing is cached locally
 /// except the login token and the selected store.
 class Api extends ChangeNotifier {
-  static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://192.168.3.179:8001/api/v1/mobile');
+  static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://192.168.3.179:8000/api/v1/mobile');
 
   String? token;
   User? user;
@@ -160,6 +160,37 @@ class Api extends ChangeNotifier {
 
   Future<OrderDetail> order(int id) async => OrderDetail((await _req('GET', '/orders/$id'))['data']);
 
+  // Courier booking (Steadfast, Pathao, RedX)
+  Future<CourierOptions> courierOptions(int orderId) async => CourierOptions((await _req('GET', '/orders/$orderId/courier'))['data']);
+  Future<List<Place>> courierLocations(String provider, String level, {int? parent}) async =>
+      [for (final e in (await _req('GET', '/courier/locations', query: {'provider': provider, 'level': level, 'parent': parent == null ? '' : '$parent'}))['data']) Place(e)];
+  /// Books the parcel; returns the courier's message (e.g. "Booked with Pathao. Consignment DS…").
+  Future<String> sendToCourier(int orderId, String provider, {double? weight, String? note, int? city, int? zone, int? area, Place? redxArea}) async =>
+      '${(await _req('POST', '/orders/$orderId/courier', body: {
+        'provider': provider,
+        'weight': ?weight,
+        if (note != null && note.isNotEmpty) 'note': note,
+        'recipient_city': ?city,
+        'recipient_zone': ?zone,
+        'recipient_area': ?area,
+        if (redxArea != null) ...{'delivery_area_id': redxArea.id, 'delivery_area': redxArea.name},
+      }))['message']}';
+  // Store settings (More → Delivery Settings / Payment Methods)
+  Future<DeliverySettings> deliverySettings() async => DeliverySettings((await _req('GET', '/settings/delivery'))['data']);
+  Future<DeliverySettings> saveDeliverySettings({required List<({String label, double fee})> zones, double? freeShippingThreshold, String? preferredCourier, required bool autoBook}) async =>
+      DeliverySettings((await _req('PUT', '/settings/delivery', body: {
+        'zones': [for (final z in zones) {'label': z.label, 'fee': z.fee}],
+        'free_shipping_threshold': freeShippingThreshold,
+        'preferred_courier': ?preferredCourier,
+        'auto_book': autoBook,
+      }))['data']);
+  Future<PaymentSettings> paymentSettings() async => PaymentSettings((await _req('GET', '/settings/payments'))['data']);
+  Future<PaymentSettings> setPaymentMethod(String method, bool enabled) async =>
+      PaymentSettings((await _req('PUT', '/settings/payments', body: {'method': method, 'enabled': enabled}))['data']);
+
+  Future<String> syncCourier(int orderId) async => '${(await _req('POST', '/orders/$orderId/courier/sync'))['message']}';
+  Future<String> cancelCourier(int orderId) async => '${(await _req('POST', '/orders/$orderId/courier/cancel'))['message']}';
+
   /// [status] is a WooCommerce slug (processing, on-hold, completed, cancelled, refunded, failed) or the
   /// warehouse steps inside Processing: packed, shipped. The server enforces which moves are allowed.
   Future<void> updateStatus(int id, String status, {String? notes}) =>
@@ -167,17 +198,146 @@ class Api extends ChangeNotifier {
 
   Future<List<ChatThread>> chatThreads() async => [for (final e in (await _req('GET', '/messages/threads'))['data']) ChatThread(e)];
 
+  Future<ChatUnread> chatUnread() async => ChatUnread((await _req('GET', '/messages/unread'))['data']);
+
+  /// Opening a conversation marks the customer's messages as read on the server.
   Future<List<ChatMessage>> chatMessages(int orderId) async =>
       [for (final e in (await _req('GET', '/orders/$orderId/messages'))['data']['messages']) ChatMessage(e)];
 
-  /// [channel]: sms (sent by the server), whatsapp (opened by the app, logged here), note. [incoming] logs a customer reply.
-  Future<ChatMessage> sendChat(int orderId, String body, {String channel = 'sms', bool incoming = false}) async =>
-      ChatMessage((await _req('POST', '/orders/$orderId/messages', body: {'body': body, 'channel': channel, 'direction': incoming ? 'in' : 'out'}))['data']);
+  /// [channel]: chat (the customer's order page, supports a photo), sms (sent by the server), whatsapp (opened by the
+  /// app, logged here), note (a customer reply typed in). [incoming] logs a customer reply.
+  Future<ChatMessage> sendChat(int orderId, String body,
+      {String channel = 'sms', bool incoming = false, List<int>? photo, String photoName = 'photo.jpg'}) async {
+    if (photo == null) {
+      return ChatMessage((await _req('POST', '/orders/$orderId/messages', body: {'body': body, 'channel': channel, 'direction': incoming ? 'in' : 'out'}))['data']);
+    }
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/orders/$orderId/messages'))
+      ..headers.addAll(authHeaders)
+      ..fields.addAll({'body': body, 'channel': channel, 'direction': 'out'})
+      ..files.add(http.MultipartFile.fromBytes('image', photo, filename: photoName));
+    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 40)));
+    final j = jsonDecode(res.body);
+    if (res.statusCode >= 400) throw ApiException('${j is Map ? (j['message'] ?? 'Upload failed') : 'Upload failed'}', res.statusCode);
+    return ChatMessage(j['data']);
+  }
 
-  Future<Paged<ProductItem>> products({String search = '', int page = 1, int? category}) async =>
-      _page(await _req('GET', '/products', query: {'search': search, 'page': '$page', 'category_id': category == null ? '' : '$category'}), ProductItem.new);
+  /// Headers for loading private files (chat photos) with Image.network.
+  Map<String, String> get authHeaders => {
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+        if (store != null) 'X-Tenant-ID': '${store!.id}',
+      };
+
+  String photoUrl(String path) => '$baseUrl/$path';
+
+  /// Products for sale; [all] also lists drafts (the catalog screen, where products are managed).
+  Future<Paged<ProductItem>> products({String search = '', int page = 1, int? category, bool all = false}) async =>
+      _page(await _req('GET', '/products', query: {'search': search, 'page': '$page', 'category_id': category == null ? '' : '$category', 'status': all ? 'all' : ''}), ProductItem.new);
+
+  Future<ProductDetail> product(int id) async => ProductDetail((await _req('GET', '/products/$id'))['data']);
+
+  /// Edits a product. Only the fields given change. [keepImageIds] are the current photos to keep, in order;
+  /// [photos] are new ones added after them. Leave both null to keep the photos as they are.
+  Future<ProductDetail> updateProduct(
+    int id, {
+    String? title,
+    double? price,
+    double? salePrice,
+    bool clearSalePrice = false,
+    String? sku,
+    int? stock,
+    String? description,
+    bool? publish,
+    List<int>? categoryIds,
+    List<int>? keepImageIds,
+    List<(List<int>, String)> photos = const [],
+  }) async =>
+      ProductDetail(await _multipart('/products/$id', {
+        'title': ?title,
+        if (price != null) 'price': '$price',
+        if (salePrice != null) 'sale_price': '$salePrice',
+        if (clearSalePrice && salePrice == null) 'sale_price': '',
+        'sku': ?sku,
+        if (stock != null) 'stock_qty': '$stock',
+        'description': ?description,
+        if (publish != null) 'status': publish ? 'active' : 'draft',
+        if (categoryIds != null && categoryIds.isEmpty) 'category_ids': '',
+        for (var i = 0; i < (categoryIds?.length ?? 0); i++) 'category_ids[$i]': '${categoryIds![i]}',
+        for (var i = 0; i < (keepImageIds?.length ?? 0); i++) 'keep_image_ids[$i]': '${keepImageIds![i]}',
+      }, photos, keepNoPhotos: keepImageIds != null && keepImageIds.isEmpty));
+
+  Future<void> deleteProduct(int id) => _req('DELETE', '/products/$id');
+
+  /// Creates a product in the selected store. [photos] are (bytes, filename) pairs, first one is the cover.
+  Future<ProductItem> createProduct({
+    required String title,
+    required double price,
+    double? salePrice,
+    String sku = '',
+    int stock = 0,
+    String description = '',
+    bool publish = true,
+    List<int> categoryIds = const [],
+    List<(List<int>, String)> photos = const [],
+  }) async =>
+      ProductItem(await _multipart('/products', {
+        'title': title,
+        'price': '$price',
+        if (salePrice != null) 'sale_price': '$salePrice',
+        if (sku.isNotEmpty) 'sku': sku,
+        'stock_qty': '$stock',
+        if (description.isNotEmpty) 'description': description,
+        'status': publish ? 'active' : 'draft',
+        for (var i = 0; i < categoryIds.length; i++) 'category_ids[$i]': '${categoryIds[i]}',
+      }, photos));
+
+  /// POSTs [fields] and [photos] as one multipart request and returns the response's data.
+  Future<dynamic> _multipart(String path, Map<String, String> fields, List<(List<int>, String)> photos, {bool keepNoPhotos = false}) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'))
+      ..headers.addAll(authHeaders)
+      ..fields.addAll(fields);
+    if (keepNoPhotos) req.fields['keep_image_ids'] = '';
+    for (final (bytes, name) in photos) {
+      req.files.add(http.MultipartFile.fromBytes('images[]', bytes, filename: name));
+    }
+    http.Response res;
+    try {
+      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    } on TimeoutException {
+      throw ApiException('Upload took too long. Try fewer or smaller photos.');
+    } catch (_) {
+      throw ApiException('Cannot reach the server. Check your connection.');
+    }
+    dynamic j;
+    try {
+      j = jsonDecode(res.body);
+    } catch (_) {}
+    if (res.statusCode == 401) {
+      token = null;
+      notifyListeners();
+      throw ApiException('Session expired. Please sign in again.', 401);
+    }
+    if (res.statusCode >= 400) {
+      final errs = j is Map ? j['errors'] : null;
+      final first = errs is Map && errs.isNotEmpty ? (errs.values.first as List).first : null;
+      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? 'Could not save product (${res.statusCode})'}', res.statusCode);
+    }
+    return j['data'];
+  }
 
   Future<List<ProdCategory>> categories() async => [for (final e in (await _req('GET', '/categories'))['data']) ProdCategory(e)];
+
+  Future<ProdCategory> createCategory(String name, {int? parentId}) async =>
+      ProdCategory((await _req('POST', '/categories', body: {'name': name, 'parent_id': ?parentId}))['data']);
+
+  Future<ProdCategory> renameCategory(int id, String name) async => ProdCategory((await _req('PUT', '/categories/$id', body: {'name': name}))['data']);
+
+  /// Its products stay; they just leave this category.
+  Future<void> deleteCategory(int id) => _req('DELETE', '/categories/$id');
+
+  /// Records a call to the customer and how it went; it shows in the order's history.
+  Future<CallLog> logCall(int orderId, String outcome, {String note = '', String phone = ''}) async =>
+      CallLog((await _req('POST', '/orders/$orderId/calls', body: {'outcome': outcome, if (note.isNotEmpty) 'note': note, if (phone.isNotEmpty) 'phone': phone}))['data']);
 
   Future<Paged<CustomerItem>> customers({String search = '', int page = 1}) async =>
       _page(await _req('GET', '/customers', query: {'search': search, 'page': '$page'}), CustomerItem.new);

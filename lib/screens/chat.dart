@@ -1,18 +1,22 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../api.dart';
 import '../contact.dart';
 import '../models.dart';
+import '../notifier.dart';
+import '../pay_badge.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'chat_templates.dart';
 import 'order_tracking.dart';
 
-/// Conversation with a customer about one order. Messages go to the customer by SMS (sent by the server) or WhatsApp
-/// (opened on this phone); replies that arrive by phone or WhatsApp can be logged so the whole story stays in one place.
+/// Conversation with a customer about one order.
+/// Chat: shown on the customer's order page (they can reply there, and photos work). SMS: texted by the server.
+/// WhatsApp: opened on this phone and logged here. A reply that arrives by phone or WhatsApp can be logged by hand.
 class ChatPanel extends StatefulWidget {
-  final int orderId;
-  final String customerName, customerPhone;
-  const ChatPanel({super.key, required this.orderId, required this.customerName, required this.customerPhone});
+  final OrderDetail order;
+  const ChatPanel({super.key, required this.order});
   @override
   State<ChatPanel> createState() => _ChatPanelState();
 }
@@ -24,13 +28,15 @@ class _ChatPanelState extends State<ChatPanel> {
   Object? error;
   Timer? timer;
   bool sending = false;
-  String channel = 'sms';
+  String channel = 'chat';
+
+  OrderDetail get o => widget.order;
 
   @override
   void initState() {
     super.initState();
     load();
-    timer = Timer.periodic(const Duration(seconds: 15), (_) => load(quiet: true));
+    timer = Timer.periodic(const Duration(seconds: 8), (_) => load(quiet: true));
   }
 
   @override
@@ -41,11 +47,14 @@ class _ChatPanelState extends State<ChatPanel> {
 
   Future<void> load({bool quiet = false}) async {
     try {
-      final m = await api.chatMessages(widget.orderId);
+      final m = await api.chatMessages(o.id);
       if (!mounted) return;
       final grew = messages == null || m.length != messages!.length;
       setState(() => (messages = m, error = null));
-      if (grew) WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd());
+      if (grew) {
+        notifier.refreshUnread(); // opening a conversation reads it, so the badge drops
+        WidgetsBinding.instance.addPostFrameCallback((_) => _toEnd());
+      }
     } catch (e) {
       if (mounted && !quiet) setState(() => error = e);
     }
@@ -55,16 +64,16 @@ class _ChatPanelState extends State<ChatPanel> {
     if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
   }
 
-  Future<void> send() async {
+  Future<void> send({List<int>? photo, String photoName = 'photo.jpg'}) async {
     final body = text.text.trim();
-    if (body.isEmpty || sending) return;
+    if ((body.isEmpty && photo == null) || sending) return;
     setState(() => sending = true);
     try {
       if (channel == 'whatsapp') {
-        final opened = await openWhatsApp(context, widget.customerPhone, text: body);
+        final opened = await openWhatsApp(context, o.customerPhone, text: body);
         if (!opened) return;
       }
-      await api.sendChat(widget.orderId, body, channel: channel);
+      await api.sendChat(o.id, body, channel: channel, photo: photo, photoName: photoName);
       text.clear();
       await load();
     } on ApiException catch (e) {
@@ -73,6 +82,57 @@ class _ChatPanelState extends State<ChatPanel> {
     } finally {
       if (mounted) setState(() => sending = false);
     }
+  }
+
+  Future<void> attach() async {
+    if (channel != 'chat') setState(() => channel = 'chat'); // photos only travel through the order chat
+    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 82);
+    if (x == null) return;
+    await send(photo: await x.readAsBytes(), photoName: x.name.isEmpty ? 'photo.jpg' : x.name);
+  }
+
+  Future<void> quickReplies() async {
+    final picked = await showModalBottomSheet<QuickReply>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .75),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 14, 20, 16), children: [
+            const Text('Quick replies', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const Text('Tap one to put it in the message box, then edit or send.', style: TextStyle(fontSize: 12, color: C.sub)),
+            const SizedBox(height: 12),
+            for (final q in quickRepliesFor(o))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
+                  color: C.card,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: C.line)),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.pop(ctx, q),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(q.title, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 3),
+                        Text(q.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.sub, height: 1.3)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(() {
+      text.text = picked.text;
+      text.selection = TextSelection.collapsed(offset: picked.text.length);
+    });
   }
 
   Future<void> logReply() async {
@@ -87,7 +147,7 @@ class _ChatPanelState extends State<ChatPanel> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text("Add the customer's reply", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          const Text('Customers answer by phone, SMS or WhatsApp. Type what they said so it is saved with this order.', style: TextStyle(fontSize: 12, color: C.sub)),
+          const Text('For replies that came by phone, SMS or WhatsApp. Type what they said so it is saved with this order.', style: TextStyle(fontSize: 12, color: C.sub)),
           const SizedBox(height: 12),
           TextField(
             controller: c,
@@ -107,7 +167,7 @@ class _ChatPanelState extends State<ChatPanel> {
     );
     if (body == null || body.isEmpty) return;
     try {
-      await api.sendChat(widget.orderId, body, channel: 'note', incoming: true);
+      await api.sendChat(o.id, body, channel: 'note', incoming: true);
       await load();
     } on ApiException catch (e) {
       if (mounted) toast(context, e.message);
@@ -117,7 +177,31 @@ class _ChatPanelState extends State<ChatPanel> {
   @override
   Widget build(BuildContext context) {
     final list = messages;
+    final items = o.items.map((l) => '${l.quantity} × ${l.name}').join(', ');
     return Column(children: [
+      // Pinned order summary, so you never have to leave the chat to check what the customer ordered.
+      Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Text('Order #${o.shortNumber}', style: mono(12, null, FontWeight.w700)),
+            const Spacer(),
+            Pill(o.woo.label, o.woo.color, icon: o.woo.icon),
+          ]),
+          const SizedBox(height: 4),
+          Text(items, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 6),
+          Row(children: [
+            Text(money(o.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            const SizedBox(width: 10),
+            PayLogo(payOf(o.paymentMethod), height: 18),
+            if (o.paymentStatus == 'paid') const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check_circle, size: 14, color: C.green)),
+          ]),
+        ]),
+      ),
       Expanded(
         child: list == null
             ? Center(child: error == null ? const CircularProgressIndicator() : Text('$error', style: const TextStyle(color: C.sub)))
@@ -128,9 +212,9 @@ class _ChatPanelState extends State<ChatPanel> {
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.chat_bubble_outline, size: 40, color: C.neutral),
                         const SizedBox(height: 10),
-                        Text('Start a chat with ${widget.customerName}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                        Text('Start a chat with ${o.customerName}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                         const SizedBox(height: 4),
-                        const Text('Your message is sent to their phone by SMS or WhatsApp.', textAlign: TextAlign.center, style: TextStyle(color: C.sub, fontSize: 13)),
+                        const Text('Tap the lightning icon for ready-made replies.', textAlign: TextAlign.center, style: TextStyle(color: C.sub, fontSize: 13)),
                       ]),
                     ),
                   )
@@ -150,19 +234,30 @@ class _ChatPanelState extends State<ChatPanel> {
             Row(children: [
               const Text('Send via', style: TextStyle(fontSize: 11, color: C.sub)),
               const SizedBox(width: 8),
+              _chip('Chat', Icons.forum_outlined, 'chat'),
+              const SizedBox(width: 6),
               _chip('SMS', Icons.sms_outlined, 'sms'),
               const SizedBox(width: 6),
               _chip('WhatsApp', Icons.chat, 'whatsapp'),
               const Spacer(),
-              TextButton.icon(
+              IconButton(
+                tooltip: "Add the customer's reply",
                 onPressed: logReply,
-                icon: const Icon(Icons.reply, size: 15),
-                label: const Text("Add customer's reply", style: TextStyle(fontSize: 12)),
-                style: TextButton.styleFrom(foregroundColor: C.sub, visualDensity: VisualDensity.compact),
+                icon: const Icon(Icons.reply, size: 19, color: C.sub),
+                visualDensity: VisualDensity.compact,
               ),
             ]),
-            const SizedBox(height: 4),
+            if (channel == 'chat')
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 4),
+                  child: Text("Shows on the customer's order page. They get one SMS with the link, then can reply there.", style: TextStyle(fontSize: 10, color: C.neutral)),
+                ),
+              ),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              IconButton(tooltip: 'Quick replies', onPressed: quickReplies, icon: const Icon(Icons.bolt, color: C.orange), visualDensity: VisualDensity.compact),
+              IconButton(tooltip: 'Send a photo', onPressed: sending ? null : attach, icon: const Icon(Icons.photo_outlined, color: C.sub), visualDensity: VisualDensity.compact),
               Expanded(
                 child: TextField(
                   controller: text,
@@ -170,7 +265,7 @@ class _ChatPanelState extends State<ChatPanel> {
                   maxLines: 4,
                   textInputAction: TextInputAction.newline,
                   decoration: InputDecoration(
-                    hintText: channel == 'sms' ? 'Type an SMS...' : 'Type a WhatsApp message...',
+                    hintText: switch (channel) { 'sms' => 'Type an SMS...', 'whatsapp' => 'Type a WhatsApp message...', _ => 'Type a message...' },
                     filled: true,
                     fillColor: C.chip,
                     isDense: true,
@@ -181,7 +276,7 @@ class _ChatPanelState extends State<ChatPanel> {
               ),
               const SizedBox(width: 8),
               InkWell(
-                onTap: sending ? null : send,
+                onTap: sending ? null : () => send(),
                 customBorder: const CircleBorder(),
                 child: Container(
                   width: 46,
@@ -227,11 +322,21 @@ class _Bubble extends StatelessWidget {
   final bool showDay;
   const _Bubble(this.m, {required this.showDay});
 
+  void _view(BuildContext context) => showDialog(
+        context: context,
+        builder: (_) => Dialog(
+          backgroundColor: Colors.black,
+          insetPadding: const EdgeInsets.all(12),
+          child: InteractiveViewer(child: Image.network(api.photoUrl(m.photo!), headers: api.authHeaders, fit: BoxFit.contain)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final mine = m.mine;
     final failed = m.status == 'failed';
-    final via = switch (m.channel) { 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'call' => 'Call', _ => 'Logged' };
+    final via = switch (m.channel) { 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'chat' => 'Chat', 'call' => 'Call', _ => 'Logged' };
+    final fg = failed ? C.red : (mine ? Colors.white : C.text);
     return Column(children: [
       if (showDay)
         Padding(
@@ -254,7 +359,18 @@ class _Bubble extends StatelessWidget {
             ),
           ),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(m.body, style: TextStyle(color: failed ? C.red : (mine ? Colors.white : C.text), height: 1.3)),
+            if (m.photo != null)
+              GestureDetector(
+                onTap: () => _view(context),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(api.photoUrl(m.photo!), headers: api.authHeaders, height: 180, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox(height: 60, child: Center(child: Icon(Icons.broken_image_outlined)))),
+                ),
+              ),
+            if (!m.isPhotoOnly) ...[
+              if (m.photo != null) const SizedBox(height: 6),
+              Text(m.body, style: TextStyle(color: fg, height: 1.3)),
+            ],
             const SizedBox(height: 4),
             Text(
               '${timeAgo(m.at)} · ${mine ? via : 'Customer ($via)'}${failed ? ' · not sent' : ''}',
@@ -288,6 +404,7 @@ class MessagesScreen extends StatelessWidget {
             final starters = recent.where((o) => !talking.contains(o.id)).toList();
             Future<void> open(int id) async {
               await Navigator.push(context, MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: id, openChat: true)));
+              notifier.refreshUnread();
               reload(silent: true);
             }
 
@@ -311,11 +428,27 @@ class MessagesScreen extends StatelessWidget {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
                           Expanded(child: Text(t.customerName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-                          Text(timeAgo(t.last.at), style: const TextStyle(fontSize: 11, color: C.sub)),
+                          Text(timeAgo(t.last.at), style: TextStyle(fontSize: 11, color: t.unread > 0 ? C.secondary : C.sub, fontWeight: t.unread > 0 ? FontWeight.w700 : FontWeight.w400)),
                         ]),
                         Text('Order #${t.shortNumber}', style: mono(11, C.sub)),
                         const SizedBox(height: 2),
-                        Text('${t.last.mine ? 'You: ' : ''}${t.last.body}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                        Row(children: [
+                          Expanded(
+                            child: Text(
+                              '${t.last.mine ? 'You: ' : ''}${t.last.isPhotoOnly ? '📷 Photo' : t.last.body}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, fontWeight: t.unread > 0 ? FontWeight.w800 : FontWeight.w400),
+                            ),
+                          ),
+                          if (t.unread > 0)
+                            Container(
+                              margin: const EdgeInsets.only(left: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(10)),
+                              child: Text('${t.unread}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                            ),
+                        ]),
                       ]),
                     ),
                   ]),

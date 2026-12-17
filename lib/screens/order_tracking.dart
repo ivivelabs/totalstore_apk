@@ -3,8 +3,8 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../call_log.dart';
 import 'chat.dart';
-import 'order_detail.dart';
 
 /// Timeline (real data) + Chat (preview only: the backend has no messaging yet).
 class OrderTrackingScreen extends StatefulWidget {
@@ -46,7 +46,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 Text(o.customerName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 Text('Order #${o.shortNumber} • ${money(o.total)}', style: mono(11, C.sub)),
               ]),
-              actions: [Padding(padding: const EdgeInsets.only(right: 12), child: SmallButton('Call', icon: Icons.call, onPressed: () => callCustomer(context, o.customerPhone)))],
+              actions: [Padding(padding: const EdgeInsets.only(right: 12), child: SmallButton('Call', icon: Icons.call, onPressed: () => callAndLog(context, o).then((c) => c != null ? setState(() => future = _load()) : null)))],
             ),
             body: Column(children: [
               Padding(
@@ -57,7 +57,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                   child: Row(children: [_seg('Timeline', 0), _seg('Chat', 1)]),
                 ),
               ),
-              Expanded(child: tab == 0 ? _timeline(o) : ChatPanel(orderId: o.id, customerName: o.customerName, customerPhone: o.customerPhone)),
+              Expanded(child: tab == 0 ? _timeline(o) : ChatPanel(order: o)),
             ]),
           );
         },

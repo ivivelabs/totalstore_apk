@@ -3,7 +3,7 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'order_detail.dart';
+import '../call_log.dart';
 import 'order_tracking.dart';
 
 /// Pack checklist + 4-step fulfillment timeline. The primary button advances the real order status.
@@ -108,7 +108,7 @@ class _FulfillmentScreenState extends State<FulfillmentScreen> {
                 ]),
               ]),
             ),
-            SmallButton('Call', icon: Icons.call, onPressed: () => callCustomer(context, order.customerPhone)),
+            SmallButton('Call', icon: Icons.call, onPressed: () => callAndLog(context, order).then((c) => c != null ? load() : null)),
           ]),
         ),
         AppCard(

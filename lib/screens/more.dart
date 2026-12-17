@@ -4,6 +4,8 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'customer.dart';
+import 'delivery_settings.dart';
+import 'payment_settings.dart';
 import 'sales.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -70,7 +72,9 @@ class MoreScreen extends StatelessWidget {
               child: Column(children: [
                 _row(Icons.storefront_outlined, 'Store Profile & Hours', 'Not set', null, () => soon(context, 'Store profile')),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.local_shipping_outlined, 'Delivery Settings', 'Inside Dhaka ${money(70)}, Outside ${money(130)}', null, () => soon(context, 'Delivery settings')),
+                _row(Icons.local_shipping_outlined, 'Delivery Settings', 'Zones, fees & couriers', null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeliverySettingsScreen()))),
+                const Divider(height: 1, color: C.line),
+                _row(Icons.payments_outlined, 'Payment Methods', 'Cash, bKash, cards, bank transfer', null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentSettingsScreen()))),
                 const Divider(height: 1, color: C.line),
                 _row(Icons.warehouse_outlined, 'Inventory & Warehouses', 'Catalog stock', null, () => soon(context, 'Warehouses')),
               ]),

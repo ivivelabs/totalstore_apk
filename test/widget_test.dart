@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:total_store/main.dart';
 import 'package:total_store/models.dart';
+import 'package:total_store/screens/chat_templates.dart';
 
 Map fx(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync());
 
@@ -50,8 +51,19 @@ void main() {
     expect(threads, isNotEmpty);
     expect(threads.first.customerName, isNotEmpty);
     final msgs = [for (final e in fx('chat')['data']['messages']) ChatMessage(e)];
-    expect(msgs.first.mine, isTrue);
-    expect(msgs.last.mine, isFalse);
+    expect(msgs.first.mine, isFalse); // the customer wrote first
+    expect(msgs.any((m) => m.photo != null && m.isPhotoOnly), isTrue);
+    expect(msgs.last.mine, isTrue);
+    expect(threads.first.unread, greaterThanOrEqualTo(0));
+    expect(ChatUnread({'unread': 3, 'latest_id': 9, 'latest_order_id': 5, 'latest_name': 'Rafi', 'latest_body': 'hi'}).count, 3);
+  });
+
+  test('quick replies are filled in for the order', () {
+    final o = OrderDetail(fx('order_chat')['data']);
+    final replies = quickRepliesFor(o);
+    expect(replies.map((r) => r.title), contains('Out for delivery'));
+    expect(replies.every((r) => !r.text.contains('{')), isTrue); // no placeholder left behind
+    expect(replies.firstWhere((r) => r.title == 'Order confirmed').text, contains(o.number));
   });
 
   test('money formats thousands', () {

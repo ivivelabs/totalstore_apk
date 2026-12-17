@@ -5,11 +5,13 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../call_log.dart';
 import '../contact.dart';
 import '../pay_badge.dart';
 import 'customer.dart';
 import 'fulfillment.dart';
 import 'order_tracking.dart';
+import 'send_courier.dart';
 import 'status_change.dart';
 
 class OrderDetailScreen extends StatefulWidget {
@@ -103,6 +105,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             ]),
           ),
           if (w == Woo.processing) _fulfillmentCard(o),
+          _courierCard(o),
           if (awaitingBkash)
             AppCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -137,7 +140,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     ]),
                   ),
                 ),
-                SmallButton('Call', icon: Icons.call, onPressed: () => callCustomer(context, o.customerPhone)),
+                SmallButton('Call', icon: Icons.call, onPressed: () => callAndLog(context, o).then((c) => c != null ? load() : null)),
               ]),
               const Divider(height: 22, color: C.line),
               Row(children: [
@@ -149,6 +152,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ]),
             ]),
           ),
+          SectionLabel(
+            o.calls.isEmpty ? 'Calls' : 'Calls (${o.calls.length})',
+            trailing: GestureDetector(
+              onTap: () => logCallSheet(context, o).then((c) => c != null ? load() : null),
+              child: const Text('+ Log a call', style: TextStyle(color: C.secondary, fontWeight: FontWeight.w700, fontSize: 12)),
+            ),
+          ),
+          if (o.calls.isEmpty)
+            const AppCard(child: Text('No calls yet. Tap Call above; after the call you can note how it went.', style: TextStyle(fontSize: 13, color: C.sub)))
+          else
+            CallHistory(o.calls),
           if (o.area.isNotEmpty) ...[
             const SectionLabel('Delivery address'),
             AppCard(
@@ -266,6 +280,78 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   /// Warehouse steps that live inside Processing: Confirmed -> Packed -> Shipped.
+  /// Parcel booking with Steadfast / Pathao / RedX.
+  Widget _courierCard(OrderDetail o) {
+    final c = o.courierInfo;
+    final bookable = !const [Woo.completed, Woo.cancelled, Woo.refunded, Woo.failed].contains(o.woo);
+    if (c == null && !bookable) return const SizedBox.shrink();
+
+    Future<void> book() async {
+      final booked = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => SendCourierScreen(o.id, o.shortNumber)));
+      if (booked == true) load();
+    }
+
+    Future<void> act(Future<String> Function() call) async {
+      setState(() => busy = true);
+      try {
+        final msg = await call();
+        if (mounted) toast(context, msg);
+      } catch (e) {
+        if (mounted) toast(context, '$e');
+      }
+      if (mounted) setState(() => busy = false);
+      load();
+    }
+
+    final tone = c == null ? C.neutral : (c.delivered ? C.green : (c.problem ? C.red : C.secondary));
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.local_shipping_outlined, size: 18, color: tone),
+          const SizedBox(width: 8),
+          Expanded(child: Text(c == null ? 'Not sent to a courier yet' : c.providerName, style: const TextStyle(fontWeight: FontWeight.w800))),
+          if (c != null) Pill(c.statusLabel, tone),
+        ]),
+        if (c != null) ...[
+          const SizedBox(height: 6),
+          if (c.consignmentId.isNotEmpty) CopyRow('Consignment', c.consignmentId),
+          if (c.codAmount != null) KeyValue('Cash to collect', '৳${c.codAmount!.toStringAsFixed(0)}'),
+          if (c.deliveryFee != null) KeyValue('Delivery fee', '৳${c.deliveryFee!.toStringAsFixed(0)}'),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            SmallButton('Check status', icon: Icons.refresh, onPressed: busy ? null : () => act(() => api.syncCourier(o.id))),
+            if (c.canCancel)
+              SmallButton('Cancel parcel', icon: Icons.close, onPressed: busy
+                  ? null
+                  : () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (_) => AlertDialog(
+                          title: const Text('Cancel this parcel?'),
+                          content: const Text('The courier booking is cancelled. You can book the order again afterwards.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep')),
+                            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cancel parcel')),
+                          ],
+                        ),
+                      );
+                      if (ok == true) act(() => api.cancelCourier(o.id));
+                    }),
+            if (!c.live && bookable) SmallButton('Book again', icon: Icons.local_shipping_outlined, onPressed: book),
+          ]),
+          if (c.live && !c.canCancel)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('To cancel, use the ${c.providerName} merchant panel.', style: const TextStyle(fontSize: 11, color: C.sub)),
+            ),
+        ] else ...[
+          const SizedBox(height: 10),
+          GhostButton('Send to courier', icon: Icons.local_shipping_outlined, onPressed: book),
+        ],
+      ]),
+    );
+  }
+
   Widget _fulfillmentCard(OrderDetail o) {
     final step = switch (o.status) { 'packed' => 1, 'shipped' => 2, _ => 0 };
     Widget dot(int i, String t) => Expanded(

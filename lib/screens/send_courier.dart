@@ -1,0 +1,304 @@
+import 'package:flutter/material.dart';
+import '../api.dart';
+import '../models.dart';
+import '../theme.dart';
+import '../widgets.dart';
+
+/// Book the order's parcel with Steadfast, Pathao or RedX. Pops `true` when booked.
+class SendCourierScreen extends StatefulWidget {
+  final int orderId;
+  final String orderNumber;
+  const SendCourierScreen(this.orderId, this.orderNumber, {super.key});
+  @override
+  State<SendCourierScreen> createState() => _SendCourierScreenState();
+}
+
+class _SendCourierScreenState extends State<SendCourierScreen> {
+  CourierOptions? opts;
+  Object? error;
+  String provider = '';
+  bool sending = false;
+  final weight = TextEditingController();
+  final note = TextEditingController();
+
+  // Pathao
+  List<Place> cities = [], zones = [];
+  int? cityId, zoneId;
+  // RedX
+  List<Place> redxAreas = [];
+  Place? redxArea;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    weight.dispose();
+    note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final o = await api.courierOptions(widget.orderId);
+      setState(() {
+        opts = o;
+        error = null;
+        provider = o.couriers.any((c) => c.id == o.preferred) ? o.preferred! : (o.couriers.isEmpty ? '' : o.couriers.first.id);
+        weight.text = o.weight > 0 ? o.weight.toStringAsFixed(1) : '';
+        redxArea = o.redxArea;
+        cityId = o.pathaoCityId;
+        zoneId = o.pathaoZoneId;
+      });
+      _loadProviderData();
+    } catch (e) {
+      setState(() => error = e);
+    }
+  }
+
+  Future<void> _loadProviderData() async {
+    try {
+      if (provider == 'pathao' && cities.isEmpty) {
+        final c = await api.courierLocations('pathao', 'city');
+        setState(() => cities = c);
+        if (cityId != null) await _loadZones(keepZone: true);
+      }
+      if (provider == 'redx' && redxAreas.isEmpty) {
+        final a = await api.courierLocations('redx', 'area');
+        setState(() => redxAreas = a);
+      }
+    } catch (_) {
+      // Lists are a convenience; booking still works (Pathao reads the address itself).
+    }
+  }
+
+  Future<void> _loadZones({bool keepZone = false}) async {
+    if (cityId == null) return setState(() => (zones = [], zoneId = null));
+    final z = await api.courierLocations('pathao', 'zone', parent: cityId);
+    setState(() {
+      zones = z;
+      if (!keepZone || !z.any((e) => e.id == zoneId)) zoneId = null;
+    });
+  }
+
+  Future<void> _pickRedxArea() async {
+    final picked = await showModalBottomSheet<Place>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (_) => _AreaPicker(redxAreas),
+    );
+    if (picked != null) setState(() => redxArea = picked);
+  }
+
+  Future<void> _send() async {
+    if (provider == 'redx' && redxArea == null) {
+      toast(context, 'Choose the RedX delivery area');
+      return;
+    }
+    setState(() => sending = true);
+    try {
+      final message = await api.sendToCourier(
+        widget.orderId,
+        provider,
+        weight: double.tryParse(weight.text.trim()),
+        note: note.text.trim(),
+        city: provider == 'pathao' ? cityId : null,
+        zone: provider == 'pathao' ? zoneId : null,
+        redxArea: provider == 'redx' ? redxArea : null,
+      );
+      if (!mounted) return;
+      toast(context, message);
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => sending = false);
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text('Not booked'),
+          content: Text('$e'),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final o = opts;
+    return Scaffold(
+      backgroundColor: C.bg,
+      appBar: AppBar(title: Text('Send #${widget.orderNumber} to courier', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+      body: o == null
+          ? Center(
+              child: error == null
+                  ? const CircularProgressIndicator()
+                  : Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
+                      const SizedBox(height: 8),
+                      OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                    ]),
+            )
+          : o.couriers.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: Text(
+                      'No courier is set up for this store.\nAdd Steadfast, Pathao or RedX on the website under Settings → Shipping.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: C.sub, height: 1.5),
+                    ),
+                  ),
+                )
+              : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+                  const SectionLabel('Deliver to'),
+                  AppCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(o.address.isEmpty ? 'No address on the order' : o.address, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 4),
+                      Text(o.phone, style: mono(13, C.sub, FontWeight.w600)),
+                      const Divider(height: 20),
+                      KeyValue('Cash to collect', o.codAmount == 0 ? '৳0 (paid online)' : '৳${o.codAmount.toStringAsFixed(0)}'),
+                    ]),
+                  ),
+                  const SectionLabel('Courier'),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final c in o.couriers)
+                      ChoiceChip(
+                        label: Text(c.name),
+                        selected: provider == c.id,
+                        onSelected: (_) {
+                          setState(() => provider = c.id);
+                          _loadProviderData();
+                        },
+                      ),
+                  ]),
+                  if (provider == 'pathao') ...[
+                    const SectionLabel('Delivery area'),
+                    AppCard(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        if (o.pathaoPlace.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text('Pathao suggests: ${o.pathaoPlace}', style: const TextStyle(fontSize: 12, color: C.sub)),
+                          ),
+                        DropdownButtonFormField<int?>(
+                          // Keyed so a new suggestion or list rebuilds the field with it.
+                          key: ValueKey('city-$cityId-${cities.length}'),
+                          initialValue: cities.any((c) => c.id == cityId) ? cityId : null,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'City'),
+                          items: [
+                            const DropdownMenuItem(value: null, child: Text('Auto (from address)')),
+                            for (final c in cities) DropdownMenuItem(value: c.id, child: Text(c.name)),
+                          ],
+                          onChanged: (v) {
+                            setState(() => cityId = v);
+                            _loadZones();
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<int?>(
+                          key: ValueKey('zone-$cityId-$zoneId-${zones.length}'),
+                          initialValue: zones.any((z) => z.id == zoneId) ? zoneId : null,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'Zone'),
+                          items: [
+                            const DropdownMenuItem(value: null, child: Text('—')),
+                            for (final z in zones) DropdownMenuItem(value: z.id, child: Text(z.name)),
+                          ],
+                          onChanged: cityId == null ? null : (v) => setState(() => zoneId = v),
+                        ),
+                      ]),
+                    ),
+                  ],
+                  if (provider == 'redx') ...[
+                    const SectionLabel('Delivery area'),
+                    AppCard(
+                      child: InkWell(
+                        onTap: redxAreas.isEmpty ? null : _pickRedxArea,
+                        child: Row(children: [
+                          Expanded(
+                            child: Text(
+                              redxArea == null ? (redxAreas.isEmpty ? 'Loading RedX areas…' : 'Choose area') : redxArea!.name,
+                              style: TextStyle(fontWeight: FontWeight.w600, color: redxArea == null ? C.sub : C.text),
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: C.neutral),
+                        ]),
+                      ),
+                    ),
+                  ],
+                  const SectionLabel('Parcel'),
+                  AppCard(
+                    child: Column(children: [
+                      TextField(
+                        controller: weight,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(labelText: 'Weight (kg)'),
+                      ),
+                      TextField(
+                        controller: note,
+                        maxLength: 250,
+                        decoration: const InputDecoration(labelText: 'Note for the rider (optional)', counterText: ''),
+                      ),
+                    ]),
+                  ),
+                ]),
+      bottomNavigationBar: o == null || o.couriers.isEmpty
+          ? null
+          : BottomAction(children: [
+              PrimaryButton(sending ? 'Booking…' : 'Book parcel', icon: Icons.local_shipping_outlined, onPressed: sending ? null : _send),
+            ]),
+    );
+  }
+}
+
+class _AreaPicker extends StatefulWidget {
+  final List<Place> areas;
+  const _AreaPicker(this.areas);
+  @override
+  State<_AreaPicker> createState() => _AreaPickerState();
+}
+
+class _AreaPickerState extends State<_AreaPicker> {
+  String q = '';
+  @override
+  Widget build(BuildContext context) {
+    final query = q.toLowerCase();
+    final list = (query.isEmpty
+            ? widget.areas
+            : widget.areas.where((a) => '${a.name} ${a.district} ${a.postCode}'.toLowerCase().contains(query)))
+        .take(80)
+        .toList();
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.of(context).size.height * 0.75,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              autofocus: true,
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search area, district or post code'),
+              onChanged: (v) => setState(() => q = v),
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: list.length,
+              itemBuilder: (_, i) => ListTile(
+                title: Text(list[i].name),
+                subtitle: Text([list[i].district, list[i].postCode].where((s) => s.isNotEmpty).join(' · ')),
+                onTap: () => Navigator.pop(context, list[i]),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

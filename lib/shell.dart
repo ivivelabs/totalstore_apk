@@ -4,6 +4,7 @@ import 'screens/home.dart';
 import 'screens/more.dart';
 import 'screens/chat.dart';
 import 'screens/orders.dart';
+import 'notifier.dart';
 import 'theme.dart';
 
 /// Lets other tabs ask the Orders tab to open on a given filter (index into OrdersScreen.filters).
@@ -40,7 +41,7 @@ class _ShellState extends State<Shell> {
               _item(0, Icons.home_outlined, Icons.home, 'Home'),
               _item(1, Icons.receipt_long_outlined, Icons.receipt_long, 'Orders'),
               _item(2, Icons.inventory_2_outlined, Icons.inventory_2, 'Catalog'),
-              _item(3, Icons.chat_bubble_outline, Icons.chat_bubble, 'Messages'),
+              _item(3, Icons.chat_bubble_outline, Icons.chat_bubble, 'Messages', badgeCount: true),
               _item(4, Icons.more_horiz, Icons.more_horiz, 'More'),
             ]),
           ),
@@ -49,7 +50,7 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  Widget _item(int i, IconData off, IconData on, String label, {bool badge = false}) {
+  Widget _item(int i, IconData off, IconData on, String label, {bool badgeCount = false}) {
     final sel = index == i;
     Widget icon = Container(
       width: 34,
@@ -57,7 +58,18 @@ class _ShellState extends State<Shell> {
       decoration: BoxDecoration(color: sel ? C.primary : Colors.transparent, shape: BoxShape.circle),
       child: Icon(sel ? on : off, size: 19, color: sel ? Colors.white : C.sub),
     );
-    if (badge) icon = Badge(smallSize: 8, backgroundColor: C.red, child: icon);
+    if (badgeCount) {
+      final base = icon;
+      icon = ListenableBuilder(
+        listenable: notifier,
+        builder: (_, _) => Badge(
+          isLabelVisible: notifier.unreadChat > 0,
+          label: Text(notifier.unreadChat > 9 ? '9+' : '${notifier.unreadChat}'),
+          backgroundColor: C.red,
+          child: base,
+        ),
+      );
+    }
     return Expanded(
       child: InkWell(
         onTap: () => go(i),

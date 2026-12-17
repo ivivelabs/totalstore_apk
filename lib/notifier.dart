@@ -7,6 +7,7 @@ import 'api.dart';
 import 'models.dart';
 import 'push.dart';
 import 'screens/order_detail.dart';
+import 'screens/order_tracking.dart';
 import 'theme.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -26,16 +27,30 @@ class Notifier extends ChangeNotifier {
   /// Orders that arrived since the merchant last looked (drives the bell badge).
   int unseen = 0;
 
+  /// Customer chat messages not opened yet (drives the Messages tab badge).
+  int unreadChat = 0;
+  int _lastChatId = -1;
+
   Future<void> init() async {
     if (_ready || kIsWeb) return;
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
         onDidReceiveNotificationResponse: (r) {
-          final id = int.tryParse(r.payload ?? '');
+          final payload = r.payload ?? '';
+          if (payload.startsWith('chat:')) {
+            final id = int.tryParse(payload.substring(5));
+            if (id != null) navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: id, openChat: true)));
+            return;
+          }
+          final id = int.tryParse(payload);
           if (id != null) navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderDetailScreen(id)));
         },
       );
+      // Chat gets its own channel so its sound and settings can be changed separately from new orders.
+      await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(const AndroidNotificationChannel('chat', 'Customer messages', description: 'A customer wrote to you', importance: Importance.high));
       await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
       _ready = true;
     } catch (_) {}
@@ -56,9 +71,11 @@ class Notifier extends ChangeNotifier {
     } catch (_) {}
     // With push working, the server (and the system tray) announce orders that arrived while we were away.
     await _check(alert: !push.active);
+    await refreshUnread();
     _timer = Timer.periodic(_interval, (_) async {
       if (!push.active) await push.register(); // retry if the server was unreachable earlier
       await _check(alert: !push.active);
+      await refreshUnread(alert: true);
     });
   }
 
@@ -67,6 +84,8 @@ class Notifier extends ChangeNotifier {
     _timer = null;
     _lastSeen = null;
     unseen = 0;
+    unreadChat = 0;
+    _lastChatId = -1;
   }
 
   /// Orders created from this app shouldn't alert the person who just created them.
@@ -86,6 +105,46 @@ class Notifier extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       await p.setInt('lastOrder_$_storeId', id);
     } catch (_) {}
+  }
+
+  /// Re-reads how many customer messages are unread. With [alert], a message newer than any seen before is announced
+  /// (banner + system notification). The first read after sign-in only records where we are.
+  Future<void> refreshUnread({bool alert = false}) async {
+    if (!api.loggedIn) return;
+    try {
+      final u = await api.chatUnread();
+      final isNew = _lastChatId >= 0 && u.latestId > _lastChatId;
+      if (u.latestId > _lastChatId) _lastChatId = u.latestId;
+      if (u.count != unreadChat) {
+        unreadChat = u.count;
+        notifyListeners();
+      }
+      if (alert && isNew && u.count > 0) _alertChat(u);
+    } catch (_) {}
+  }
+
+  void _alertChat(ChatUnread u) {
+    final title = 'Message from ${u.name}';
+    messengerKey.currentState?.showSnackBar(SnackBar(
+      content: Text('$title — ${u.body}'),
+      backgroundColor: C.primary,
+      duration: const Duration(seconds: 6),
+      action: SnackBarAction(
+        label: 'OPEN',
+        textColor: Colors.white,
+        onPressed: () => navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: u.latestOrderId, openChat: true))),
+      ),
+    ));
+    if (!_ready) return;
+    _plugin.show(
+      id: 900000 + u.latestOrderId,
+      title: title,
+      body: u.body,
+      payload: 'chat:${u.latestOrderId}',
+      notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails('chat', 'Customer messages', channelDescription: 'A customer wrote to you', importance: Importance.high, priority: Priority.high),
+      ),
+    );
   }
 
   /// A push arrived while the app is open: fetch the order and alert right away.

@@ -87,10 +87,43 @@ class Paged<T> {
 class ProdCategory {
   final int id;
   final String name;
+  final int? parentId;
+  final int productsCount;
+  final bool hidden;
   ProdCategory(Map j)
       : id = _i(j['id']),
-        name = '${j['name']}';
+        name = '${j['name']}',
+        parentId = j['parent_id'] == null ? null : _i(j['parent_id']),
+        productsCount = _i(j['products_count']),
+        hidden = j['status'] == 'hidden';
 }
+
+/// A call to the customer about an order and how it went.
+class CallLog {
+  final String outcome, label, note, phone, calledBy, at;
+  CallLog(Map j)
+      : outcome = '${j['outcome']}',
+        label = '${j['label'] ?? j['outcome']}',
+        note = '${j['note'] ?? ''}'.replaceAll('null', ''),
+        phone = '${j['phone'] ?? ''}'.replaceAll('null', ''),
+        calledBy = '${j['called_by'] ?? ''}'.replaceAll('null', ''),
+        at = '${j['at'] ?? ''}';
+
+  /// The customer was reached.
+  bool get reached => outcome == 'answered' || outcome == 'confirmed';
+}
+
+/// The ways a call can go, offered after each call (the server also sends the list with the order).
+const defaultCallOutcomes = [
+  ('confirmed', 'Confirmed the order'),
+  ('answered', 'Answered'),
+  ('no_answer', 'No answer'),
+  ('busy', 'Busy'),
+  ('switched_off', 'Phone off / unreachable'),
+  ('call_back', 'Asked to call back'),
+  ('wrong_number', 'Wrong number'),
+  ('cancel_request', 'Wants to cancel'),
+];
 
 /// WooCommerce order statuses, shown with the app's own colours.
 enum Woo {
@@ -253,6 +286,9 @@ class OrderDetail extends OrderSummary {
   final String zone;
   final List<OrderLine> items;
   final List<TimelineEvent> timeline;
+  final CourierInfo? courierInfo;
+  final List<CallLog> calls;
+  final List<(String, String)> callOutcomes;
   OrderDetail(Map j)
       : subtotal = _d(j['subtotal']),
         discount = _d(j['discount']),
@@ -271,12 +307,17 @@ class OrderDetail extends OrderSummary {
         zone = '${j['shipping_zone'] ?? ''}'.replaceAll('null', ''),
         items = [for (final e in j['items'] ?? []) OrderLine(e)],
         timeline = [for (final e in j['timeline'] ?? []) TimelineEvent(e)],
+        courierInfo = j['courier'] is Map ? CourierInfo(j['courier']) : null,
+        calls = [for (final e in j['calls'] ?? []) CallLog(e)],
+        callOutcomes = j['call_outcomes'] is List && (j['call_outcomes'] as List).isNotEmpty
+            ? [for (final e in j['call_outcomes']) ('${e['key']}', '${e['label']}')]
+            : defaultCallOutcomes,
         super(j);
 }
 
 class ProductItem {
   final int id, stock;
-  final String title, sku;
+  final String title, sku, status;
   final double price;
   final String? imageUrl;
   final List<String> categories;
@@ -285,9 +326,32 @@ class ProductItem {
         stock = _i(j['stock_qty']),
         title = '${j['title']}',
         sku = '${j['sku'] ?? ''}'.replaceAll('null', ''),
+        status = '${j['status'] ?? 'active'}',
         price = _d(j['price']),
         imageUrl = j['image_url'] as String?,
         categories = [for (final c in j['categories'] ?? []) '$c'];
+
+  bool get draft => status != 'active';
+}
+
+/// A product with what the edit form needs.
+class ProductDetail extends ProductItem {
+  final double regularPrice;
+  final double? salePrice;
+  final String description, type;
+
+  /// A simple product: price, SKU and stock can be edited in the app (products with variants keep them on the web).
+  final bool simple;
+  final List<int> categoryIds;
+  final List<({int id, String url})> images;
+  ProductDetail(super.j)
+      : regularPrice = _d(j['regular_price']),
+        salePrice = j['sale_price'] == null ? null : _d(j['sale_price']),
+        description = '${j['description'] ?? ''}'.replaceAll('null', ''),
+        type = '${j['type'] ?? 'simple'}',
+        simple = j['simple'] != false,
+        categoryIds = [for (final c in j['category_ids'] ?? []) _i(c)],
+        images = [for (final i in j['images'] ?? []) (id: _i(i['id']), url: '${i['url']}')];
 }
 
 class CustomerItem {
@@ -326,6 +390,8 @@ class CartLine {
 class ChatMessage {
   final int id;
   final String direction, channel, body, status, sentBy, at;
+  final String? photo; // server path of an attached photo, loaded with the login token
+  final bool read;
   ChatMessage(Map j)
       : id = _i(j['id']),
         direction = '${j['direction']}',
@@ -333,20 +399,128 @@ class ChatMessage {
         body = '${j['body']}',
         status = '${j['status']}',
         sentBy = '${j['sent_by'] ?? ''}'.replaceAll('null', ''),
-        at = '${j['at'] ?? ''}';
+        at = '${j['at'] ?? ''}',
+        photo = j['photo'] as String?,
+        read = j['read'] != false;
   bool get mine => direction == 'out';
+  bool get isPhotoOnly => photo != null && body == '📷 Photo';
 }
 
 class ChatThread {
-  final int orderId, count;
+  final int orderId, count, unread;
   final String orderNumber, customerName, customerPhone;
   final ChatMessage last;
   ChatThread(Map j)
       : orderId = _i(j['order_id']),
         count = _i(j['count']),
+        unread = _i(j['unread']),
         orderNumber = '${j['order_number']}',
         customerName = '${j['customer_name'] ?? 'Customer'}',
         customerPhone = '${j['customer_phone'] ?? ''}'.replaceAll('null', ''),
         last = ChatMessage(j['last']);
   String get shortNumber => orderNumber.split('-').last;
+}
+
+/// Result of the light unread poll behind the Messages badge.
+class ChatUnread {
+  final int count, latestId, latestOrderId;
+  final String name, body;
+  ChatUnread(Map j)
+      : count = _i(j['unread']),
+        latestId = _i(j['latest_id']),
+        latestOrderId = _i(j['latest_order_id']),
+        name = '${j['latest_name'] ?? 'A customer'}',
+        body = '${j['latest_body'] ?? ''}';
+}
+
+
+/// The order's parcel booking with Steadfast, Pathao or RedX.
+class CourierInfo {
+  final String provider, providerName, consignmentId, status, statusLabel;
+  final double? codAmount, deliveryFee;
+  final bool live, canCancel;
+  CourierInfo(Map j)
+      : provider = '${j['provider'] ?? ''}',
+        providerName = '${j['provider_name'] ?? j['provider'] ?? ''}',
+        consignmentId = '${j['consignment_id'] ?? ''}'.replaceAll('null', ''),
+        status = '${j['status'] ?? ''}',
+        statusLabel = '${j['status_label'] ?? ''}',
+        codAmount = j['cod_amount'] == null ? null : _d(j['cod_amount']),
+        deliveryFee = j['delivery_fee'] == null ? null : _d(j['delivery_fee']),
+        live = j['live'] == true,
+        canCancel = j['can_cancel'] == true;
+
+  bool get delivered => status == 'delivered' || status == 'partial_delivered';
+  bool get problem => status == 'hold' || status == 'returned' || status == 'cancelled';
+}
+
+/// A Pathao city/zone/area or a RedX area.
+class Place {
+  final int id;
+  final String name, district, postCode;
+  Place(Map j)
+      : id = _i(j['id']),
+        name = '${j['name'] ?? ''}',
+        district = '${j['district'] ?? ''}'.replaceAll('null', ''),
+        postCode = '${j['post_code'] ?? ''}'.replaceAll('null', '');
+}
+
+/// Couriers this store can use, and choices pre-filled for one order.
+class CourierOptions {
+  final List<({String id, String name})> couriers;
+  final double codAmount, weight;
+  final String address, phone;
+  final int? pathaoCityId, pathaoZoneId;
+  final String pathaoPlace;
+  final Place? redxArea;
+  /// The store's preferred courier (Settings → Shipping), when it is set up.
+  final String? preferred;
+  CourierOptions(Map j)
+      : couriers = [for (final c in j['couriers'] ?? []) (id: '${c['id']}', name: '${c['name']}')],
+        preferred = j['preferred'] == null ? null : '${j['preferred']}',
+        codAmount = _d(j['suggestions']?['cod_amount']),
+        weight = _d(j['suggestions']?['weight']),
+        address = '${j['suggestions']?['address'] ?? ''}',
+        phone = '${j['suggestions']?['phone'] ?? ''}',
+        pathaoCityId = j['suggestions']?['pathao']?['city_id'] == null ? null : _i(j['suggestions']['pathao']['city_id']),
+        pathaoZoneId = j['suggestions']?['pathao']?['zone_id'] == null ? null : _i(j['suggestions']['pathao']['zone_id']),
+        pathaoPlace = [j['suggestions']?['pathao']?['zone_name'], j['suggestions']?['pathao']?['city_name']].where((v) => v != null).join(', '),
+        redxArea = j['suggestions']?['redx'] is Map ? Place(j['suggestions']['redx']) : null;
+}
+
+/// Delivery settings: zones and fees, free-delivery threshold, couriers (More → Delivery Settings).
+class DeliverySettings {
+  final List<({String label, double fee})> zones;
+  final double? freeShippingThreshold;
+  final String? preferredCourier;
+  final bool autoBook, canEdit;
+  final List<({String id, String name, bool connected})> couriers;
+  DeliverySettings(Map j)
+      : zones = [for (final z in j['zones'] ?? []) (label: '${z['label']}', fee: _d(z['fee']))],
+        freeShippingThreshold = j['free_shipping_threshold'] == null ? null : _d(j['free_shipping_threshold']),
+        preferredCourier = j['preferred_courier'] == null ? null : '${j['preferred_courier']}',
+        autoBook = j['auto_book'] == true,
+        canEdit = j['can_edit'] == true,
+        couriers = [for (final c in j['couriers'] ?? []) (id: '${c['id']}', name: '${c['name']}', connected: c['connected'] == true)];
+}
+
+/// One way customers can pay, with whether it is on and offered at checkout (More → Payment Methods).
+class PaymentMethodSetting {
+  final String id, name, note;
+  final bool enabled, canToggle, offered;
+  PaymentMethodSetting(Map j)
+      : id = '${j['id']}',
+        name = '${j['name']}',
+        note = '${j['note'] ?? ''}',
+        enabled = j['enabled'] == true,
+        canToggle = j['can_toggle'] == true,
+        offered = j['offered'] == true;
+}
+
+class PaymentSettings {
+  final List<PaymentMethodSetting> methods;
+  final bool canEdit;
+  PaymentSettings(Map j)
+      : methods = [for (final m in j['methods'] ?? []) PaymentMethodSetting(m)],
+        canEdit = j['can_edit'] == true;
 }

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'notifier.dart';
 import 'screens/order_detail.dart';
+import 'screens/order_tracking.dart';
 
 /// Firebase Cloud Messaging: lets the server alert this phone about new orders even when the app is closed.
 /// If Firebase isn't configured (no google-services.json) or the phone can't register, [active] stays false
@@ -26,7 +27,7 @@ class Push {
       if (!_listening) {
         _listening = true;
         // App in the foreground: FCM shows nothing itself, so run the normal alert path.
-        FirebaseMessaging.onMessage.listen((_) => notifier.checkNow());
+        FirebaseMessaging.onMessage.listen((m) => m.data['type'] == 'chat' ? notifier.refreshUnread(alert: true) : notifier.checkNow());
         FirebaseMessaging.onMessageOpenedApp.listen(_open);
         m.onTokenRefresh.listen((t) {
           _token = t;
@@ -55,7 +56,11 @@ class Push {
 
   void _open(RemoteMessage m) {
     final id = int.tryParse('${m.data['order_id'] ?? ''}');
-    if (id != null) navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderDetailScreen(id)));
+    if (id == null) return;
+    // A customer message opens its conversation; anything else opens the order.
+    navigatorKey.currentState?.push(MaterialPageRoute(
+      builder: (_) => m.data['type'] == 'chat' ? OrderTrackingScreen(orderId: id, openChat: true) : OrderDetailScreen(id),
+    ));
   }
 }
 

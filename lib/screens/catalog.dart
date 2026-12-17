@@ -3,7 +3,9 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'categories.dart';
 import 'create_order.dart';
+import 'product_form.dart';
 
 class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key});
@@ -23,8 +25,30 @@ class _CatalogScreenState extends State<CatalogScreen> {
   @override
   void initState() {
     super.initState();
-    api.categories().then((c) => mounted ? setState(() => cats = c.take(6).toList()) : null).catchError((_) {});
+    loadCategories();
     refresh();
+  }
+
+  void loadCategories() => api.categories().then((c) => mounted ? setState(() => (cats = c.take(6).toList(), cat = 0)) : null).catchError((_) {});
+
+  Future<void> manageCategories() async {
+    final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const CategoriesScreen()));
+    if (changed == true) {
+      loadCategories();
+      refresh();
+    }
+  }
+
+  /// Opens the product's edit form; refreshes the list when it was saved or deleted.
+  Future<void> editProduct(ProductItem item) async {
+    try {
+      final detail = await api.product(item.id);
+      if (!mounted) return;
+      final r = await Navigator.push<Object>(context, MaterialPageRoute(builder: (_) => ProductFormScreen(product: detail)));
+      if (r != null) refresh();
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
   }
 
   Future<void> refresh() async {
@@ -33,7 +57,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
       error = null;
     });
     try {
-      final r = await api.products(search: query, category: cat == 0 ? null : cats[cat - 1].id);
+      final r = await api.products(search: query, category: cat == 0 ? null : cats[cat - 1].id, all: true);
       if (!mounted) return;
       setState(() {
         items
@@ -51,7 +75,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 
   Future<void> loadMore() async {
-    final r = await api.products(search: query, page: page + 1, category: cat == 0 ? null : cats[cat - 1].id);
+    final r = await api.products(search: query, page: page + 1, category: cat == 0 ? null : cats[cat - 1].id, all: true);
     if (!mounted) return;
     setState(() {
       items.addAll(r.items);
@@ -60,15 +84,31 @@ class _CatalogScreenState extends State<CatalogScreen> {
     });
   }
 
+  Future<void> addProduct() async {
+    final p = await Navigator.push<Object>(context, MaterialPageRoute(builder: (_) => const ProductFormScreen()));
+    if (p != null) refresh();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           title: const Text('Catalog', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          actions: const [Icon(Icons.search), SizedBox(width: 16)],
+          actions: [
+            IconButton(tooltip: 'Categories', onPressed: manageCategories, icon: const Icon(Icons.folder_outlined)),
+            const SizedBox(width: 8),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'add-product',
+          onPressed: addProduct,
+          backgroundColor: C.primary,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.add),
+          label: const Text('Add Product', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
         body: RefreshIndicator(
           onRefresh: refresh,
-          child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), physics: const AlwaysScrollableScrollPhysics(), children: [
             SearchField('Search products...', onSubmitted: (v) {
               query = v.trim();
               refresh();
@@ -83,7 +123,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
             if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
             if (error != null) Center(child: Text('$error', style: const TextStyle(color: C.sub))),
             if (!loading && error == null && items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('No products found.', style: TextStyle(color: C.sub)))),
-            for (final p in items) ProductCard(p),
+            for (final p in items) ProductCard(p, onEdit: () => editProduct(p)),
             if (more) Center(child: TextButton(onPressed: loadMore, child: const Text('Load more'))),
           ]),
         ),
@@ -111,11 +151,15 @@ class ProductThumb extends StatelessWidget {
 
 class ProductCard extends StatelessWidget {
   final ProductItem p;
-  const ProductCard(this.p, {super.key});
+
+  /// Opens the edit form (the catalog screen); without it the card only shows details.
+  final VoidCallback? onEdit;
+  const ProductCard(this.p, {super.key, this.onEdit});
   @override
   Widget build(BuildContext context) {
     final low = p.stock <= 10;
     return AppCard(
+      onTap: onEdit,
       child: Column(children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ProductThumb(p),
@@ -124,6 +168,7 @@ class ProductCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               if (p.categories.isNotEmpty) Text(p.categories.join(' / '), style: const TextStyle(fontSize: 12, color: C.sub)),
+              if (p.draft) const Padding(padding: EdgeInsets.only(top: 4), child: Pill('Draft', C.neutral, dot: false)),
               const SizedBox(height: 4),
               Text(money(p.price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             ]),
@@ -133,14 +178,14 @@ class ProductCard extends StatelessWidget {
         const SizedBox(height: 10),
         Row(children: [
           GestureDetector(
-            onTap: () => _details(context),
-            child: const Text('View Details →', style: TextStyle(color: C.secondary, fontWeight: FontWeight.w600, fontSize: 12)),
+            onTap: onEdit ?? () => _details(context),
+            child: Text(onEdit != null ? 'Edit →' : 'View Details →', style: const TextStyle(color: C.secondary, fontWeight: FontWeight.w600, fontSize: 12)),
           ),
           const Spacer(),
           SizedBox(
             height: 34,
             child: OutlinedButton.icon(
-              onPressed: p.stock <= 0 ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => CreateOrderScreen(product: p))),
+              onPressed: p.stock <= 0 || p.draft ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => CreateOrderScreen(product: p))),
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Add to Order', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               style: OutlinedButton.styleFrom(foregroundColor: C.text, side: const BorderSide(color: C.line)),
