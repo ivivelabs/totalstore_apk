@@ -12,7 +12,7 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onNavigate});
 
   Future<(Stats, List<OrderSummary>)> _load() async {
-    final r = await Future.wait([api.stats(), api.orders(perPage: 3)]);
+    final r = await Future.wait([api.stats(), api.orders(perPage: 4)]);
     return (r[0] as Stats, (r[1] as Paged<OrderSummary>).items);
   }
 
@@ -36,54 +36,25 @@ class HomeScreen extends StatelessWidget {
           poll: const Duration(seconds: 30),
           builder: (context, d, reload) {
             final (s, recent) = d;
-            final pct = s.changePct;
-            return ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
-              Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('$_greeting, $first 👋', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                    Text(api.store?.name ?? '', style: const TextStyle(color: C.sub)),
-                  ]),
-                ),
-                ListenableBuilder(
-                  listenable: notifier,
-                  builder: (_, _) => GestureDetector(
-                    onTap: () {
-                      notifier.clearUnseen();
-                      _open(1);
-                    },
-                    child: Badge(
-                      isLabelVisible: notifier.unseen > 0,
-                      label: Text('${notifier.unseen}'),
-                      backgroundColor: C.red,
-                      child: const Icon(Icons.notifications_none),
-                    ),
-                  ),
-                ),
-              ]),
+            return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), physics: const AlwaysScrollableScrollPhysics(), children: [
+              _header(context, first),
               const SizedBox(height: 16),
-              const SectionLabel("Today's overview", trailing: Text('Live update', style: TextStyle(fontSize: 11, color: C.sub))),
+              _todayCard(s),
+              const SizedBox(height: 8),
+              SectionLabel('Needs attention',
+                  trailing: Text('Tap to open', style: const TextStyle(fontSize: 12, color: C.sub))),
               Row(children: [
-                Expanded(child: Stat('Sales', money(s.todaySales), dot: C.secondary, sub: pct == null ? '${money(s.todayPaid)} paid' : '${pct >= 0 ? '↗ +' : '↘ '}$pct%', subColor: pct == null ? null : pct >= 0 ? C.green : C.red)),
-                const SizedBox(width: 12),
-                Expanded(child: Stat('Orders', '${s.todayOrders}', dot: C.tertiary, sub: '${s.todayProcessed} processed')),
+                Expanded(child: _attn('To confirm', s.woo['pending'] ?? 0, Icons.pending_actions, 1, highlight: true)),
+                const SizedBox(width: 10),
+                Expanded(child: _attn('Processing', s.woo['processing'] ?? 0, Icons.local_shipping_outlined, 2)),
+                const SizedBox(width: 10),
+                Expanded(child: _attn('On hold', s.woo['on-hold'] ?? 0, Icons.pause_circle_outline, 3)),
               ]),
-              const SizedBox(height: 16),
-              const SectionLabel('● Needs attention', trailing: Text('Action required', style: TextStyle(fontSize: 11, color: C.sub))),
-              AppCard(
-                padding: EdgeInsets.zero,
-                child: Column(children: [
-                  _attn(Woo.pending.color, '${s.woo['pending'] ?? 0} Pending payment', 'Waiting for payment or confirmation', 1),
-                  const Divider(height: 1, color: C.line),
-                  _attn(Woo.processing.color, '${s.woo['processing'] ?? 0} Processing', 'Pack, ship and deliver', 2),
-                  const Divider(height: 1, color: C.line),
-                  _attn(Woo.onHold.color, '${s.woo['on-hold'] ?? 0} On hold', 'Paused orders to look at', 3),
-                ]),
-              ),
+              const SizedBox(height: 8),
               SectionLabel('Recent orders',
                   trailing: GestureDetector(
                     onTap: () => _open(0),
-                    child: const Text('View all orders →', style: TextStyle(fontSize: 12, color: C.secondary, fontWeight: FontWeight.w600)),
+                    child: const Text('View all →', style: TextStyle(fontSize: 13, color: C.secondary, fontWeight: FontWeight.w700)),
                   )),
               if (recent.isEmpty) const AppCard(child: Text('No orders yet.', style: TextStyle(color: C.sub))),
               if (recent.isNotEmpty)
@@ -91,25 +62,31 @@ class HomeScreen extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   child: Column(children: [
                     for (final (i, o) in recent.indexed) ...[
-                      if (i > 0) const Divider(height: 1, color: C.line),
+                      if (i > 0) const Divider(height: 1, indent: 64, color: C.line),
                       InkWell(
                         onTap: () async {
                           await Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(o.id)));
                           reload(silent: true);
+                          notifier.refreshToConfirm();
                         },
                         child: Padding(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           child: Row(children: [
+                            Avatar(initialsOf(o.customerName), size: 38),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text.rich(TextSpan(children: [
-                                  TextSpan(text: '#${o.shortNumber}', style: mono(13, null, FontWeight.w600)),
-                                  TextSpan(text: '  ·  ${o.customerName}', style: const TextStyle(fontSize: 13)),
-                                ])),
-                                Text(money(o.total), style: mono(12, C.sub)),
+                                Text(o.customerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                                const SizedBox(height: 2),
+                                Text('#${o.shortNumber}', style: mono(12, C.sub)),
                               ]),
                             ),
-                            Pill(o.label, o.color, dot: false),
+                            const SizedBox(width: 8),
+                            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              Text(money(o.total), style: Txt.heading(15)),
+                              const SizedBox(height: 4),
+                              Pill(o.label, o.color, dot: false),
+                            ]),
                           ]),
                         ),
                       ),
@@ -123,22 +100,100 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _attn(Color color, String t, String s, int filter) => InkWell(
-        onTap: () => _open(filter),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                Text(s, style: const TextStyle(fontSize: 12, color: C.sub)),
-              ]),
-            ),
-            const Text('View', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const Icon(Icons.chevron_right, size: 18),
+  /// Logo, greeting, the store (tap to switch when there are several) and the new-order bell.
+  Widget _header(BuildContext context, String first) {
+    final several = api.stores.length > 1;
+    return Row(children: [
+      const BrandMark(size: 42),
+      const SizedBox(width: 12),
+      Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: several ? () => showStoreSwitcher(context) : null,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('$_greeting, $first', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.sub)),
+            Row(children: [
+              Flexible(child: Text(api.store?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: Txt.heading(22))),
+              if (several) const Icon(Icons.expand_more, size: 22, color: C.sub, semanticLabel: 'Switch store'),
+            ]),
           ]),
         ),
-      );
+      ),
+      ListenableBuilder(
+        listenable: notifier,
+        builder: (_, _) => IconButton(
+          tooltip: 'New orders',
+          onPressed: () {
+            notifier.clearUnseen();
+            _open(1);
+          },
+          style: IconButton.styleFrom(backgroundColor: Colors.white, side: const BorderSide(color: C.line)),
+          icon: Badge(
+            isLabelVisible: notifier.unseen > 0,
+            label: Text('${notifier.unseen}'),
+            backgroundColor: C.red,
+            child: const Icon(Icons.notifications_none, color: C.primary),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  /// Today's sales in the ink card: the one number a merchant opens the app for.
+  Widget _todayCard(Stats s) {
+    final pct = s.changePct;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(20)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text("Today's sales", style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          if (pct != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: C.brand, borderRadius: BorderRadius.circular(99)),
+              child: Text('${pct >= 0 ? '↗ +' : '↘ '}$pct% vs yesterday', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.primary)),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(money(s.todaySales), style: Txt.figure(38, Colors.white))),
+        const SizedBox(height: 4),
+        Text('${money(s.todayPaid)} paid', style: const TextStyle(fontSize: 12, color: Colors.white60)),
+        const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider(height: 1, color: Colors.white12)),
+        Row(children: [
+          Expanded(child: _darkStat('Orders today', '${s.todayOrders}')),
+          Expanded(child: _darkStat('Processed', '${s.todayProcessed}')),
+          Expanded(child: _darkStat('To confirm', '${s.woo['pending'] ?? 0}', accent: true)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _darkStat(String label, String value, {bool accent = false}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: Txt.figure(22, accent ? C.brand : Colors.white)),
+        const SizedBox(height: 2),
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.white60)),
+      ]);
+
+  Widget _attn(String label, int count, IconData icon, int filter, {bool highlight = false}) {
+    final hot = highlight && count > 0;
+    return Material(
+      color: hot ? C.tint : C.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: hot ? C.brand : C.line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _open(filter),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 20, color: hot ? C.primary : C.sub),
+            const SizedBox(height: 10),
+            Text('$count', style: Txt.figure(26)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.sub, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
 }

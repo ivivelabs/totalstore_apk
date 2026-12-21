@@ -91,8 +91,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: C.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: C.brand,
+        foregroundColor: C.primary,
         onPressed: () async {
           await Navigator.push(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()));
           refresh();
@@ -104,12 +104,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
         child: RefreshIndicator(
           onRefresh: refresh,
           child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
-            const Row(children: [Icon(Icons.arrow_back), Spacer(), Icon(Icons.search), SizedBox(width: 14), Icon(Icons.tune)]),
-            const SizedBox(height: 8),
-            const Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('Orders', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-              Spacer(),
-              Text('KenaBecha v1.0', style: TextStyle(fontSize: 12, color: C.sub)),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text('Orders', style: Txt.title()),
+              const Spacer(),
+              Text(api.store?.name ?? '', style: const TextStyle(fontSize: 12, color: C.sub, fontWeight: FontWeight.w600)),
             ]),
             const SizedBox(height: 14),
             if (stats != null)

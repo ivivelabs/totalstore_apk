@@ -30,7 +30,7 @@ class MoreScreen extends StatelessWidget {
             ]),
             const SizedBox(height: 14),
             Row(children: [
-              const Text('More', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+              Text('More', style: Txt.title()),
               const Spacer(),
               const Pill('Accepting Orders', C.green),
             ]),
@@ -141,26 +141,6 @@ class MoreScreen extends StatelessWidget {
         onTap: onTap,
       );
 
-  void _switchStore(BuildContext context) {
-    if (api.stores.length < 2) return;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      builder: (_) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(padding: EdgeInsets.all(16), child: Text('Switch store', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          const Divider(height: 1, color: C.line),
-          for (final st in api.stores)
-            ListTile(
-              leading: Icon(st.id == api.store?.id ? Icons.radio_button_checked : Icons.radio_button_off, color: C.primary),
-              title: Text(st.name),
-              onTap: () {
-                Navigator.pop(context);
-                api.selectStore(st);
-              },
-            ),
-        ]),
-      ),
-    );
-  }
+  void _switchStore(BuildContext context) => showStoreSwitcher(context);
+
 }

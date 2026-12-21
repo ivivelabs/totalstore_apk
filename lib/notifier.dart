@@ -27,6 +27,10 @@ class Notifier extends ChangeNotifier {
   /// Orders that arrived since the merchant last looked (drives the bell badge).
   int unseen = 0;
 
+  /// Orders waiting for the merchant to confirm (Pending payment). Drives the Orders tab badge:
+  /// it goes up when an order comes in and down when one is confirmed or cancelled.
+  int toConfirm = 0;
+
   /// Customer chat messages not opened yet (drives the Messages tab badge).
   int unreadChat = 0;
   int _lastChatId = -1;
@@ -72,10 +76,12 @@ class Notifier extends ChangeNotifier {
     // With push working, the server (and the system tray) announce orders that arrived while we were away.
     await _check(alert: !push.active);
     await refreshUnread();
+    await refreshToConfirm();
     _timer = Timer.periodic(_interval, (_) async {
       if (!push.active) await push.register(); // retry if the server was unreachable earlier
       await _check(alert: !push.active);
       await refreshUnread(alert: true);
+      await refreshToConfirm();
     });
   }
 
@@ -85,7 +91,21 @@ class Notifier extends ChangeNotifier {
     _lastSeen = null;
     unseen = 0;
     unreadChat = 0;
+    toConfirm = 0;
     _lastChatId = -1;
+  }
+
+  /// Re-counts orders waiting for confirmation (one tiny request: the list's total).
+  Future<void> refreshToConfirm() async {
+    if (!api.loggedIn || api.store == null) return;
+    try {
+      final total = (await api.orders(status: 'pending', perPage: 1)).meta['total'];
+      final n = total is int ? total : int.tryParse('$total') ?? 0;
+      if (n != toConfirm) {
+        toConfirm = n;
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   /// Orders created from this app shouldn't alert the person who just created them.

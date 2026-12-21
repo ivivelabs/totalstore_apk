@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'api.dart';
 import 'theme.dart';
 
 class AppCard extends StatelessWidget {
@@ -20,8 +21,9 @@ class AppCard extends StatelessWidget {
         padding: margin,
         child: Material(
           color: C.card,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: C.line)),
-          child: InkWell(borderRadius: BorderRadius.circular(12), onTap: onTap, child: Padding(padding: padding, child: child)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: C.line)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: Padding(padding: padding, child: child)),
         ),
       );
 }
@@ -32,9 +34,9 @@ class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.trailing});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(2, 6, 2, 8),
+        padding: const EdgeInsets.fromLTRB(2, 10, 2, 10),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(text.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: .8, color: C.sub)),
+          Flexible(child: Text(text, style: Txt.heading(16))),
           if (trailing != null) trailing!,
         ]),
       );
@@ -108,7 +110,7 @@ class PrimaryButton extends StatelessWidget {
           backgroundColor: C.primary,
           disabledBackgroundColor: const Color(0xFFBDBDC2),
           disabledForegroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           if (ic != null && !trailingIcon) ...[ic, const SizedBox(width: 8)],
@@ -266,10 +268,10 @@ class Stat extends StatelessWidget {
               Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
               const SizedBox(width: 5),
             ],
-            Flexible(child: Text(label.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .6, color: C.sub))),
+            Flexible(child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.sub))),
           ]),
           const SizedBox(height: 6),
-          Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: Txt.figure(26))),
           if (sub != null) Text(sub!, style: TextStyle(fontSize: 11, color: subColor ?? C.sub)),
         ]),
       );
@@ -429,4 +431,28 @@ class CopyRow extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// Bottom sheet listing the account's stores; picking one reloads every tab for it.
+void showStoreSwitcher(BuildContext context) {
+  if (api.stores.length < 2) return;
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.white,
+    builder: (_) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Padding(padding: const EdgeInsets.all(16), child: Text('Switch store', style: Txt.heading(20))),
+        const Divider(height: 1, color: C.line),
+        for (final st in api.stores)
+          ListTile(
+            leading: Icon(st.id == api.store?.id ? Icons.radio_button_checked : Icons.radio_button_off, color: C.primary),
+            title: Text(st.name),
+            onTap: () {
+              Navigator.pop(context);
+              api.selectStore(st);
+            },
+          ),
+      ]),
+    ),
+  );
 }

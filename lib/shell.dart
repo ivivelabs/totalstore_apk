@@ -32,51 +32,64 @@ class _ShellState extends State<Shell> {
     return Scaffold(
       body: IndexedStack(index: index, children: pages),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: C.line))),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: const Border(top: BorderSide(color: C.line)),
+          boxShadow: [BoxShadow(color: C.primary.withValues(alpha: .04), blurRadius: 12, offset: const Offset(0, -2))],
+        ),
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 64,
-            child: Row(children: [
-              _item(0, Icons.home_outlined, Icons.home, 'Home'),
-              _item(1, Icons.receipt_long_outlined, Icons.receipt_long, 'Orders'),
-              _item(2, Icons.inventory_2_outlined, Icons.inventory_2, 'Catalog'),
-              _item(3, Icons.chat_bubble_outline, Icons.chat_bubble, 'Messages', badgeCount: true),
-              _item(4, Icons.more_horiz, Icons.more_horiz, 'More'),
-            ]),
+            height: 68,
+            child: ListenableBuilder(
+              listenable: notifier,
+              builder: (_, _) => Row(children: [
+                _item(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
+                _item(1, Icons.receipt_long_outlined, Icons.receipt_long, 'Orders', badge: notifier.toConfirm),
+                _item(2, Icons.inventory_2_outlined, Icons.inventory_2, 'Catalog'),
+                _item(3, Icons.chat_bubble_outline, Icons.chat_bubble, 'Messages', badge: notifier.unreadChat),
+                _item(4, Icons.more_horiz, Icons.more_horiz, 'More'),
+              ]),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _item(int i, IconData off, IconData on, String label, {bool badgeCount = false}) {
+  /// A tab; the selected one sits in a brand-yellow pill. [badge] > 0 shows a red count
+  /// (Orders: orders waiting for confirmation, Messages: unread customer messages).
+  Widget _item(int i, IconData off, IconData on, String label, {int badge = 0}) {
     final sel = index == i;
-    Widget icon = Container(
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(color: sel ? C.brand : Colors.transparent, shape: BoxShape.circle),
-      child: Icon(sel ? on : off, size: 19, color: sel ? C.primary : C.sub),
+    final pill = AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 56,
+      height: 32,
+      decoration: BoxDecoration(color: sel ? C.brand : Colors.transparent, borderRadius: BorderRadius.circular(16)),
+      child: Icon(sel ? on : off, size: 21, color: sel ? C.primary : C.sub),
     );
-    if (badgeCount) {
-      final base = icon;
-      icon = ListenableBuilder(
-        listenable: notifier,
-        builder: (_, _) => Badge(
-          isLabelVisible: notifier.unreadChat > 0,
-          label: Text(notifier.unreadChat > 9 ? '9+' : '${notifier.unreadChat}'),
-          backgroundColor: C.red,
-          child: base,
-        ),
-      );
-    }
     return Expanded(
-      child: InkWell(
-        onTap: () => go(i),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          icon,
-          Text(label, style: TextStyle(fontSize: 10, fontWeight: sel ? FontWeight.w700 : FontWeight.w500, color: sel ? C.text : C.sub)),
-        ]),
+      child: Semantics(
+        button: true,
+        selected: sel,
+        label: badge > 0 ? '$label, $badge' : label,
+        child: InkWell(
+          onTap: () {
+            if (i == 1) notifier.refreshToConfirm();
+            go(i);
+          },
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Badge(
+              isLabelVisible: badge > 0,
+              label: Text(badge > 99 ? '99+' : '$badge', style: const TextStyle(fontWeight: FontWeight.w700)),
+              backgroundColor: C.red,
+              offset: const Offset(2, -4),
+              child: pill,
+            ),
+            const SizedBox(height: 4),
+            Text(label, style: TextStyle(fontSize: 11, fontWeight: sel ? FontWeight.w700 : FontWeight.w500, color: sel ? C.text : C.sub)),
+          ]),
+        ),
       ),
     );
   }

@@ -94,6 +94,13 @@ TextStyle mono([double size = 12, Color? color, FontWeight? w]) =>
 
 const taka = '৳';
 
+/// Outfit, the kenabecha.store display face: page titles, big numbers and section headings.
+class Txt {
+  static TextStyle title([Color color = C.text]) => GoogleFonts.outfit(fontSize: 30, fontWeight: FontWeight.w700, color: color, height: 1.1);
+  static TextStyle heading([double size = 17, Color color = C.text]) => GoogleFonts.outfit(fontSize: size, fontWeight: FontWeight.w700, color: color);
+  static TextStyle figure([double size = 26, Color color = C.text]) => GoogleFonts.outfit(fontSize: size, fontWeight: FontWeight.w700, color: color, height: 1.1);
+}
+
 /// The KenaBecha logo (yellow square, ink bag).
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 26});

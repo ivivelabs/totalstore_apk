@@ -92,7 +92,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text('Catalog', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          toolbarHeight: 64,
+          title: Text('Catalog', style: Txt.title()),
           actions: [
             IconButton(tooltip: 'Categories', onPressed: manageCategories, icon: const Icon(Icons.folder_outlined)),
             const SizedBox(width: 8),
@@ -101,8 +102,8 @@ class _CatalogScreenState extends State<CatalogScreen> {
         floatingActionButton: FloatingActionButton.extended(
           heroTag: 'add-product',
           onPressed: addProduct,
-          backgroundColor: C.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: C.brand,
+          foregroundColor: C.primary,
           icon: const Icon(Icons.add),
           label: const Text('Add Product', style: TextStyle(fontWeight: FontWeight.w700)),
         ),
