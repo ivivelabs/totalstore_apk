@@ -40,17 +40,14 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 56,
-                      height: 56,
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(14)),
-                      child: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 28),
+                    child: const Padding(
+                      padding: EdgeInsets.only(bottom: 20),
+                      child: BrandMark(size: 56),
                     ),
                   ),
-                  const Text('Merchant Direct', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                  const Text('KenaBecha Seller', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
-                  const Text('Sign in with your totalshop account', style: TextStyle(color: C.sub)),
+                  const Text('Sign in with your KenaBecha account', style: TextStyle(color: C.sub)),
                   const SizedBox(height: 24),
                   TextField(
                     controller: email,

@@ -35,7 +35,7 @@ class Notifier extends ChangeNotifier {
     if (_ready || kIsWeb) return;
     try {
       await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        settings: const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_notification')),
         onDidReceiveNotificationResponse: (r) {
           final payload = r.payload ?? '';
           if (payload.startsWith('chat:')) {

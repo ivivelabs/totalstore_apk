@@ -33,7 +33,7 @@ class _MerchantAppState extends State<MerchantApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'totalshop',
+        title: 'KenaBecha',
         navigatorKey: navigatorKey,
         scaffoldMessengerKey: messengerKey,
         debugShowCheckedModeBanner: false,

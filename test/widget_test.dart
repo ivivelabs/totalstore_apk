@@ -75,6 +75,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MerchantApp());
     await tester.pumpAndSettle();
-    expect(find.text('Merchant Direct'), findsOneWidget);
+    expect(find.text('KenaBecha Seller'), findsOneWidget);
   });
 }

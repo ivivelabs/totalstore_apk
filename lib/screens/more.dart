@@ -20,9 +20,9 @@ class MoreScreen extends StatelessWidget {
           load: api.stats,
           builder: (context, st, reload) => ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
             Row(children: [
-              Container(width: 26, height: 26, decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(7)), child: const Icon(Icons.shopping_bag_outlined, color: Colors.white, size: 15)),
+              const BrandMark(size: 26),
               const SizedBox(width: 8),
-              const Text('totalshop', style: TextStyle(fontWeight: FontWeight.w800)),
+              const Text('KenaBecha', style: TextStyle(fontWeight: FontWeight.w800)),
               const Spacer(),
               const Icon(Icons.search),
               const SizedBox(width: 14),
@@ -45,9 +45,22 @@ class MoreScreen extends StatelessWidget {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Row(children: [Flexible(child: Text(u?.name ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))), const SizedBox(width: 6), if (s?.isOwner == true) const Tag('Owner')]),
                       Text('${s?.name ?? ''} (#STORE-${s?.id})', style: const TextStyle(fontSize: 12, color: C.sub)),
+                      if (api.stores.length > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(color: C.brand, borderRadius: BorderRadius.circular(99)),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.swap_horiz, size: 14, color: C.primary),
+                              const SizedBox(width: 4),
+                              Text('Switch store (${api.stores.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.primary)),
+                            ]),
+                          ),
+                        ),
                     ]),
                   ),
-                  const Icon(Icons.chevron_right, color: C.sub),
+                  Icon(api.stores.length > 1 ? Icons.swap_horiz : Icons.chevron_right, color: C.sub),
                 ]),
                 const SizedBox(height: 12),
                 Row(children: [
@@ -101,7 +114,7 @@ class MoreScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const Center(child: Text('totalshop Merchant v1.0.0', style: TextStyle(fontSize: 11, color: C.sub))),
+            const Center(child: Text('KenaBecha Merchant v1.0.0', style: TextStyle(fontSize: 11, color: C.sub))),
           ]),
         ),
       ),
@@ -136,6 +149,7 @@ class MoreScreen extends StatelessWidget {
       builder: (_) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Padding(padding: EdgeInsets.all(16), child: Text('Switch store', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+          const Divider(height: 1, color: C.line),
           for (final st in api.stores)
             ListTile(
               leading: Icon(st.id == api.store?.id ? Icons.radio_button_checked : Icons.radio_button_off, color: C.primary),

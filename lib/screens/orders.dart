@@ -109,7 +109,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             const Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text('Orders', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
               Spacer(),
-              Text('totalshop v1.0', style: TextStyle(fontSize: 12, color: C.sub)),
+              Text('KenaBecha v1.0', style: TextStyle(fontSize: 12, color: C.sub)),
             ]),
             const SizedBox(height: 14),
             if (stats != null)

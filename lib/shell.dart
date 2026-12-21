@@ -55,8 +55,8 @@ class _ShellState extends State<Shell> {
     Widget icon = Container(
       width: 34,
       height: 34,
-      decoration: BoxDecoration(color: sel ? C.primary : Colors.transparent, shape: BoxShape.circle),
-      child: Icon(sel ? on : off, size: 19, color: sel ? Colors.white : C.sub),
+      decoration: BoxDecoration(color: sel ? C.brand : Colors.transparent, shape: BoxShape.circle),
+      child: Icon(sel ? on : off, size: 19, color: sel ? C.primary : C.sub),
     );
     if (badgeCount) {
       final base = icon;

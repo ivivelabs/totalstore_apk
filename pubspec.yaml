@@ -1,5 +1,5 @@
 name: total_store
-description: "A new Flutter project."
+description: "KenaBecha merchant app."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -41,6 +41,7 @@ dependencies:
   firebase_messaging: ^16.7.0
   url_launcher: ^6.3.3
   image_picker: ^1.2.4
+  google_fonts: ^8.2.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -51,6 +52,21 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+# KenaBecha app icon: run `dart run flutter_launcher_icons` after changing assets/brand/.
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/brand/icon.png"
+  adaptive_icon_background: "#FFCC19"
+  adaptive_icon_foreground: "assets/brand/icon_foreground.png"
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: "assets/brand/icon.png"
+    background_color: "#FFCC19"
+    theme_color: "#FFCC19"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -65,6 +81,7 @@ flutter:
 
   assets:
     - assets/pay/
+    - assets/brand/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
