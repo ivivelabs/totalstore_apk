@@ -13,11 +13,13 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Session + HTTP client for the totalshop mobile API (`/api/v1/mobile`).
+/// Session + HTTP client for the KenaBecha (TotalShop) mobile API (`/api/v1/mobile`).
 /// The backend is the single source of truth; nothing is cached locally
 /// except the login token and the selected store.
 class Api extends ChangeNotifier {
-  static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://192.168.3.179:8000/api/v1/mobile');
+  /// The live KenaBecha server. For a local test build pass your computer's address:
+  /// flutter build apk --dart-define=API_URL=http://192.168.3.179:8000/api/v1/mobile
+  static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://app.kenabecha.store/api/v1/mobile');
 
   String? token;
   User? user;
