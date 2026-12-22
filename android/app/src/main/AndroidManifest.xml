@@ -35,6 +35,9 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="kenabecha" android:host="join"/>
             </intent-filter>
+            <!-- Invite links are handled by the app (app_links), not by Flutter's router, which would try to
+                 open "/<token>" as a screen and fail. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
         <!-- Push notifications: white KenaBecha bag on brand yellow. -->
         <meta-data

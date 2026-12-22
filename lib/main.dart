@@ -68,15 +68,18 @@ class _MerchantAppState extends State<MerchantApp> {
       );
 
   /// Not signed in: a join request in progress (from an invite link) shows its step, otherwise the sign-in screen.
+  /// The join screens read [join] while building, so they're made fresh (not const) on every change: a const
+  /// widget would be skipped and keep showing old state (e.g. a spinner after the invite has loaded).
+  // ignore_for_file: prefer_const_constructors
   Widget _signedOut() {
     if (join.key != null) {
       return switch (join.status) {
-        'pending' => const JoinWaitingScreen(),
-        'approved' => const JoinRegisterScreen(),
-        _ => const JoinEndedScreen(),
+        'pending' => JoinWaitingScreen(),
+        'approved' => JoinRegisterScreen(),
+        _ => JoinEndedScreen(),
       };
     }
-    if (join.token != null) return const JoinRequestScreen();
+    if (join.token != null) return JoinRequestScreen();
     return const LoginScreen();
   }
 }
