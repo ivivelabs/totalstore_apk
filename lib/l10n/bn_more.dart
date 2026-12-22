@@ -166,4 +166,47 @@ const Map<String, String> bnMore = {
   'Hidden at checkout': 'চেকআউটে লুকানো',
   'To connect bKash, SSLCommerz or a bank account, add the details on the website under Payments. If every method is off, customers can still pay cash on delivery.':
       'bKash, SSLCommerz বা ব্যাংক অ্যাকাউন্ট যুক্ত করতে ওয়েবসাইটের পেমেন্টস অংশে তথ্য দিন। সব মাধ্যম বন্ধ থাকলেও কাস্টমাররা ক্যাশ অন ডেলিভারিতে পেমেন্ট করতে পারবেন।',
+
+  // Joining a store by invite link
+  'the store': 'স্টোর',
+  'Invite link': 'ইনভাইট লিংক',
+  'This invite link no longer works.': 'এই ইনভাইট লিংকটি আর কাজ করছে না।',
+  'Join {store}': '{store}-এ যোগ দিন',
+  "Send a request to join. The store's owner will approve you, then you can create your account.":
+      'যোগ দিতে রিকোয়েস্ট পাঠান। স্টোরের মালিক অনুমোদন দিলে আপনি অ্যাকাউন্ট খুলতে পারবেন।',
+  'Mobile number': 'মোবাইল নম্বর',
+  'Enter your name and mobile number.': 'আপনার নাম ও মোবাইল নম্বর লিখুন।',
+  'Sending...': 'পাঠানো হচ্ছে...',
+  'Send request': 'রিকোয়েস্ট পাঠান',
+  'I already have an account. Sign in': 'আমার অ্যাকাউন্ট আছে, সাইন ইন করি',
+  'Request sent': 'রিকোয়েস্ট পাঠানো হয়েছে',
+  "Waiting for {store}'s owner to approve you.": '{store}-এর মালিকের অনুমোদনের অপেক্ষায়।',
+  'Waiting': 'অপেক্ষায়',
+  'This page updates by itself once you are approved.': 'অনুমোদন পেলে এই পেজ নিজে থেকেই বদলে যাবে।',
+  'Checking...': 'দেখা হচ্ছে...',
+  'Check now': 'এখনই দেখুন',
+  'Not approved yet': 'এখনো অনুমোদন হয়নি',
+  'Cancel request': 'রিকোয়েস্ট বাতিল করুন',
+  'Cancel request?': 'রিকোয়েস্ট বাতিল করবেন?',
+  'You will need the invite link again to join {store}.': '{store}-এ যোগ দিতে আবার ইনভাইট লিংক লাগবে।',
+  'Keep waiting': 'অপেক্ষা করি',
+  'Approved by {store}': '{store} অনুমোদন দিয়েছে',
+  'Create your account': 'আপনার অ্যাকাউন্ট খুলুন',
+  'You will sign in with this email and password. If the email already has a KenaBecha account, enter its password.':
+      'এই ইমেইল ও পাসওয়ার্ড দিয়ে সাইন ইন করবেন। ইমেইলে আগে থেকেই কেনাবেচা অ্যাকাউন্ট থাকলে সেটির পাসওয়ার্ড দিন।',
+  'Fill in your name, email and password.': 'আপনার নাম, ইমেইল ও পাসওয়ার্ড লিখুন।',
+  'Creating account...': 'অ্যাকাউন্ট খোলা হচ্ছে...',
+  'Create account': 'অ্যাকাউন্ট খুলুন',
+  'Your account is ready': 'আপনার অ্যাকাউন্ট তৈরি',
+  'Your account for {store} has already been created. Sign in with your email and password.':
+      '{store}-এর জন্য আপনার অ্যাকাউন্ট আগেই খোলা হয়েছে। ইমেইল ও পাসওয়ার্ড দিয়ে সাইন ইন করুন।',
+  'Request not approved': 'রিকোয়েস্ট অনুমোদন হয়নি',
+  "{store}'s owner did not approve your request. Ask them for a new invite link if this is a mistake.":
+      '{store}-এর মালিক আপনার রিকোয়েস্ট অনুমোদন করেননি। ভুল হয়ে থাকলে তাঁর কাছে নতুন ইনভাইট লিংক চান।',
+  'Request not found': 'রিকোয়েস্ট পাওয়া যায়নি',
+  'This join request no longer exists. Ask the store owner for a new invite link.':
+      'এই রিকোয়েস্টটি আর নেই। স্টোরের মালিকের কাছে নতুন ইনভাইট লিংক চান।',
+  'You already have a request waiting for {store}.': '{store}-এর জন্য আপনার একটি রিকোয়েস্ট অপেক্ষায় আছে।',
+  "You're signed in as {name}. Log out first to join another store with a new account.":
+      'আপনি {name} হিসেবে সাইন ইন করা আছেন। নতুন অ্যাকাউন্ট দিয়ে অন্য স্টোরে যোগ দিতে আগে লগ আউট করুন।',
 };

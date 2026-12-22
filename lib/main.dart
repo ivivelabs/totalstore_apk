@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'api.dart';
 import 'i18n.dart';
+import 'join.dart';
 import 'notifier.dart';
+import 'screens/join.dart';
 import 'screens/login.dart';
 import 'shell.dart';
 import 'theme.dart';
@@ -24,7 +26,8 @@ class _MerchantAppState extends State<MerchantApp> {
   @override
   void initState() {
     super.initState();
-    api.restore();
+    // Invite links are handled once the saved login is known (a signed-in person can't join by link).
+    api.restore().then((_) => join.load());
     api.addListener(_sync);
   }
 
@@ -53,14 +56,27 @@ class _MerchantAppState extends State<MerchantApp> {
           supportedLocales: const [Locale('bn'), Locale('en')],
           localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: ListenableBuilder(
-            listenable: api,
+            listenable: Listenable.merge([api, join]),
             builder: (_, _) {
-              if (!api.ready) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-              if (!api.loggedIn) return const LoginScreen();
+              if (!api.ready || (!api.loggedIn && !join.ready)) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+              if (!api.loggedIn) return _signedOut();
               if (api.store == null) return const StorePickerScreen();
               return Shell(key: ValueKey('${api.store!.id}-${lang.code}'));
             },
           ),
         ),
       );
+
+  /// Not signed in: a join request in progress (from an invite link) shows its step, otherwise the sign-in screen.
+  Widget _signedOut() {
+    if (join.key != null) {
+      return switch (join.status) {
+        'pending' => const JoinWaitingScreen(),
+        'approved' => const JoinRegisterScreen(),
+        _ => const JoinEndedScreen(),
+      };
+    }
+    if (join.token != null) return const JoinRequestScreen();
+    return const LoginScreen();
+  }
 }

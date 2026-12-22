@@ -69,7 +69,15 @@ class Api extends ChangeNotifier {
     try {
       final p = await SharedPreferences.getInstance();
       if (token == null) {
+        // The phone's language, a join request waiting for approval, and whether the install referrer was
+        // read outlive a logout; the account's data doesn't.
+        final keep = {for (final k in p.getKeys().where((k) => k == 'language' || k.startsWith('join_'))) k: p.get(k)};
         await p.clear();
+        for (final e in keep.entries) {
+          final v = e.value;
+          if (v is String) await p.setString(e.key, v);
+          if (v is bool) await p.setBool(e.key, v);
+        }
         return;
       }
       await p.setString('token', token!);
@@ -80,12 +88,39 @@ class Api extends ChangeNotifier {
 
   Future<void> login(String email, String password) async {
     final r = await _req('POST', '/auth/login', body: {'email': email, 'password': password, 'device_name': 'flutter'}, auth: false);
+    await _loginWith(r);
+  }
+
+  /// Signs in with a login-shaped response ({token, user, tenants}). With one store it is selected; with
+  /// several, the one named [prefer] is selected if exactly one matches, otherwise the store picker shows.
+  Future<void> _loginWith(dynamic r, {String? prefer}) async {
     token = r['token'];
     user = User.fromJson(r['user']);
     stores = [for (final e in r['tenants']) Store.fromJson(e)];
-    store = stores.length == 1 ? stores.first : null;
+    final named = prefer == null ? const <Store>[] : stores.where((s) => s.name == prefer).toList();
+    store = stores.length == 1 ? stores.first : (named.length == 1 ? named.first : null);
     await _save({'user': r['user'], 'stores': r['tenants']});
     notifyListeners();
+  }
+
+  // Joining a store by invite link (no account yet, so no auth token).
+  String _seg(String s) => Uri.encodeComponent(s);
+
+  /// The store an invite link is for: {store: {name, logo_url}, role}. 404 when the link is invalid or turned off.
+  Future<Map> joinInvite(String token) async => await _req('GET', '/join/${_seg(token)}', auth: false) as Map;
+
+  /// Asks to join; returns {key, status, store}. Keep the key to check the request later.
+  Future<Map> sendJoinRequest(String token, String name, String phone) async =>
+      await _req('POST', '/join/${_seg(token)}', body: {'name': name, 'phone': phone}, auth: false) as Map;
+
+  /// {status: pending|approved|rejected|registered, store, name, phone}. 404 when the key is unknown.
+  Future<Map> joinStatus(String key) async => await _req('GET', '/join-requests/${_seg(key)}', auth: false) as Map;
+
+  /// Creates the account for an approved request and signs in to the store, like [login].
+  Future<void> registerJoined(String key, {required String name, required String email, required String password, String? storeName}) async {
+    final r = await _req('POST', '/join-requests/${_seg(key)}/register',
+        body: {'name': name, 'email': email, 'password': password, 'device_name': 'flutter'}, auth: false);
+    await _loginWith(r, prefer: storeName);
   }
 
   /// Saves the account returned by a profile change, keeping the stores as they are.

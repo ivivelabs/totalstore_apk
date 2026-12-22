@@ -28,6 +28,13 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Store invite links: the join page on app.kenabecha.store opens kenabecha://join/<token>. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="kenabecha" android:host="join"/>
+            </intent-filter>
         </activity>
         <!-- Push notifications: white KenaBecha bag on brand yellow. -->
         <meta-data
