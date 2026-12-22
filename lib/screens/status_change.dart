@@ -3,6 +3,7 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../i18n.dart';
 
 /// WooCommerce-style status change: pick the next status (only the moves allowed from the current one),
 /// read what it does, add an optional note, confirm. Pass [target] to jump straight to the confirm step.
@@ -62,17 +63,17 @@ class _StatusSheetState extends State<_StatusSheet> {
   }
 
   List<Widget> _pick(OrderDetail o) => [
-        Text('Change status', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        Text(tr('Change status'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         Row(children: [
-          Text('Order #${o.shortNumber} is ', style: const TextStyle(color: C.sub, fontSize: 13)),
+          Text(tr('Order #{number} is ', {'number': o.shortNumber}), style: const TextStyle(color: C.sub, fontSize: 13)),
           Pill(o.woo.label, o.woo.color, icon: o.woo.icon),
         ]),
         const SizedBox(height: 14),
         if (o.next.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text('${o.woo.label} is final. No further status changes are possible.', style: const TextStyle(color: C.sub)),
+            child: Text(tr('{status} is final. No further status changes are possible.', {'status': o.woo.label}), style: const TextStyle(color: C.sub)),
           ),
         for (final n in o.next)
           Padding(
@@ -107,11 +108,11 @@ class _StatusSheetState extends State<_StatusSheet> {
             ),
           ),
         const SizedBox(height: 4),
-        GhostButton('Close', onPressed: () => Navigator.pop(context, false)),
+        GhostButton(tr('Close'), onPressed: () => Navigator.pop(context, false)),
       ];
 
   List<Widget> _confirm(OrderDetail o, NextStatus c) => [
-        const Text('Confirm status change', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        Text(tr('Confirm status change'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 14),
         Row(children: [
           Pill(o.woo.label, o.woo.color, icon: o.woo.icon),
@@ -126,16 +127,16 @@ class _StatusSheetState extends State<_StatusSheet> {
           child: Text(c.note, style: const TextStyle(fontSize: 13, height: 1.35)),
         ),
         if (o.bkashAwaiting && c.woo == Woo.processing)
-          const Padding(
-            padding: EdgeInsets.only(top: 10),
-            child: Text('This order is still waiting for its bKash payment. Only continue if you received the money another way.', style: TextStyle(fontSize: 12, color: C.red)),
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(tr('This order is still waiting for its bKash payment. Only continue if you received the money another way.'), style: const TextStyle(fontSize: 12, color: C.red)),
           ),
         const SizedBox(height: 12),
         TextField(
           controller: note,
           maxLines: 2,
           decoration: InputDecoration(
-            labelText: c.destructive ? 'Reason (optional)' : 'Note (optional)',
+            labelText: tr(c.destructive ? 'Reason (optional)' : 'Note (optional)'),
             filled: true,
             fillColor: Colors.white,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.line)),
@@ -153,10 +154,10 @@ class _StatusSheetState extends State<_StatusSheet> {
               backgroundColor: c.destructive ? C.red : C.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
-            child: Text(busy ? 'Updating...' : 'Change to ${c.woo.label}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            child: Text(busy ? tr('Updating...') : tr('Change to {status}', {'status': c.woo.label}), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
           ),
         ),
         const SizedBox(height: 8),
-        GhostButton(widget.target == null ? 'Back' : 'Cancel', onPressed: busy ? null : () => widget.target == null ? setState(() => chosen = null) : Navigator.pop(context, false)),
+        GhostButton(tr(widget.target == null ? 'Back' : 'Cancel'), onPressed: busy ? null : () => widget.target == null ? setState(() => chosen = null) : Navigator.pop(context, false)),
       ];
 }

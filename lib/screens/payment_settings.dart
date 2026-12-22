@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -45,16 +46,16 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
       final d = await api.setPaymentMethod(m.id, on);
       if (!mounted) return;
       setState(() => (s = d, busy = null));
-      toast(context, '${m.name} ${on ? 'switched on' : 'switched off'}');
+      toast(context, on ? tr('{method} switched on', {'method': m.name}) : tr('{method} switched off', {'method': m.name}));
     } catch (e) {
       if (!mounted) return;
       setState(() => busy = null);
       showDialog(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text('${m.name} not switched ${on ? 'on' : 'off'}'),
+          title: Text(on ? tr('{method} not switched on', {'method': m.name}) : tr('{method} not switched off', {'method': m.name})),
           content: Text('$e'),
-          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('OK')))],
         ),
       );
     }
@@ -65,7 +66,7 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
     final d = s;
     return Scaffold(
       backgroundColor: C.bg,
-      appBar: AppBar(title: const Text('Payment Methods', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+      appBar: AppBar(title: Text(tr('Payment Methods'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
       body: d == null
           ? Center(
               child: error == null
@@ -73,15 +74,15 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
                       const SizedBox(height: 8),
-                      OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                      OutlinedButton(onPressed: _load, child: Text(tr('Retry'))),
                     ]),
             )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
                 if (!d.canEdit)
-                  const AppCard(child: Text('Only the store owner can change payment methods.', style: TextStyle(color: C.sub))),
-                const SectionLabel('Customers can pay with'),
+                  AppCard(child: Text(tr('Only the store owner can change payment methods.'), style: const TextStyle(color: C.sub))),
+                SectionLabel(tr('Customers can pay with')),
                 for (final m in d.methods)
                   AppCard(
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -93,7 +94,7 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
                           const SizedBox(height: 4),
                           Text(m.note, style: const TextStyle(fontSize: 12, color: C.sub, height: 1.35)),
                           const SizedBox(height: 8),
-                          m.offered ? const Pill('Shown at checkout', C.green) : const Pill('Hidden at checkout', C.neutral),
+                          m.offered ? Pill(tr('Shown at checkout'), C.green) : Pill(tr('Hidden at checkout'), C.neutral),
                         ]),
                       ),
                       busy == m.id
@@ -104,12 +105,12 @@ class _PaymentSettingsScreenState extends State<PaymentSettingsScreen> {
                             ),
                     ]),
                   ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 4, 4, 0),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
                   child: Text(
-                    'To connect bKash, SSLCommerz or a bank account, add the details on the website under Payments. '
-                    'If every method is off, customers can still pay cash on delivery.',
-                    style: TextStyle(fontSize: 12, color: C.sub, height: 1.4),
+                    tr('To connect bKash, SSLCommerz or a bank account, add the details on the website under Payments. '
+                        'If every method is off, customers can still pay cash on delivery.'),
+                    style: const TextStyle(fontSize: 12, color: C.sub, height: 1.4),
                   ),
                 ),
               ]),

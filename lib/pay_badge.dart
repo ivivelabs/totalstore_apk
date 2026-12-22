@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'i18n.dart';
 import 'theme.dart';
 
 /// Payment channels the merchant sees. Wallets (MFS) use their brand colour and name so they are recognisable at a glance.
@@ -15,12 +16,12 @@ Pay payOf(String? method) => switch ((method ?? '').toLowerCase()) {
 
 extension PayInfo on Pay {
   String get label => switch (this) {
-        Pay.cod => 'Cash on Delivery',
+        Pay.cod => tr('Cash on Delivery'),
         Pay.bkash => 'bKash',
         Pay.nagad => 'Nagad',
         Pay.rocket => 'Rocket',
         Pay.upay => 'Upay',
-        Pay.other => 'Online payment',
+        Pay.other => tr('Online payment'),
       };
 
   /// Short text drawn inside the badge.
@@ -97,12 +98,12 @@ class PayLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = payOf(method);
     final (text, color) = paid
-        ? ('Paid with ${p.label}', C.green)
+        ? (tr('Paid with {method}', {'method': p.label}), C.green)
         : p == Pay.cod
-            ? ('Customer pays cash on delivery', C.orange)
+            ? (tr('Customer pays cash on delivery'), C.orange)
             : awaiting
-                ? ('Waiting for ${p.label} payment', C.orange)
-                : ('${p.label} payment not received', C.red);
+                ? (tr('Waiting for {method} payment', {'method': p.label}), C.orange)
+                : (tr('{method} payment not received', {'method': p.label}), C.red);
     return Row(children: [
       PayLogo(p, height: 24),
       const SizedBox(width: 10),

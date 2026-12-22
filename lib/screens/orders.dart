@@ -5,6 +5,7 @@ import '../pay_badge.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../i18n.dart';
 import 'create_order.dart';
 import 'order_detail.dart';
 
@@ -98,51 +99,51 @@ class _OrdersScreenState extends State<OrdersScreen> {
           refresh();
         },
         icon: const Icon(Icons.add),
-        label: const Text('Create Order', style: TextStyle(fontWeight: FontWeight.w700)),
+        label: Text(tr('Create Order'), style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: refresh,
           child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('Orders', style: Txt.title()),
+              Text(tr('Orders'), style: Txt.title()),
               const Spacer(),
               Text(api.store?.name ?? '', style: const TextStyle(fontSize: 12, color: C.sub, fontWeight: FontWeight.w600)),
             ]),
             const SizedBox(height: 14),
             if (stats != null)
               Row(children: [
-                Expanded(child: _Mini('PENDING', stats!.woo['pending'] ?? 0, 'pay', Woo.pending.color)),
+                Expanded(child: _Mini(tr('PENDING'), stats!.woo['pending'] ?? 0, tr('pay'), Woo.pending.color)),
                 const SizedBox(width: 8),
-                Expanded(child: _Mini('PROCESSING', stats!.woo['processing'] ?? 0, 'live', Woo.processing.color)),
+                Expanded(child: _Mini(tr('PROCESSING'), stats!.woo['processing'] ?? 0, tr('live'), Woo.processing.color)),
                 const SizedBox(width: 8),
-                Expanded(child: _Mini('ON HOLD', stats!.woo['on-hold'] ?? 0, 'held', Woo.onHold.color)),
+                Expanded(child: _Mini(tr('ON HOLD'), stats!.woo['on-hold'] ?? 0, tr('held'), Woo.onHold.color)),
               ]),
             const SizedBox(height: 14),
-            SearchField('Search order or customer...', onSubmitted: (v) {
+            SearchField(tr('Search order or customer...'), onSubmitted: (v) {
               query = v.trim();
               refresh();
             }),
             const SizedBox(height: 12),
-            FilterChips(filters, filter, (i) {
+            FilterChips(filters.map(tr).toList(), filter, (i) {
               filter = i;
               refresh();
             }, dots: {1: Woo.pending.color, 2: Woo.processing.color, 3: Woo.onHold.color}),
             const SizedBox(height: 14),
-            SectionLabel('All orders', trailing: Text('${items.length}${more ? '+' : ''} shown', style: const TextStyle(fontSize: 11, color: C.sub))),
+            SectionLabel(tr('All orders'), trailing: Text(tr('{n} shown', {'n': '${n(items.length)}${more ? '+' : ''}'}), style: const TextStyle(fontSize: 11, color: C.sub))),
             if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
             if (error != null)
               Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(children: [
                   Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
-                  OutlinedButton(onPressed: refresh, child: const Text('Retry')),
+                  OutlinedButton(onPressed: refresh, child: Text(tr('Retry'))),
                 ]),
               ),
             if (!loading && error == null && items.isEmpty)
-              const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('No orders found.', style: TextStyle(color: C.sub)))),
+              Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(tr('No orders found.'), style: const TextStyle(color: C.sub)))),
             for (final o in items) _OrderCard(o, onBack: refresh),
-            if (more) Center(child: loadingMore ? const CircularProgressIndicator() : TextButton(onPressed: loadMore, child: const Text('Load more'))),
+            if (more) Center(child: loadingMore ? const CircularProgressIndicator() : TextButton(onPressed: loadMore, child: Text(tr('Load more')))),
             const SizedBox(height: 70),
           ]),
         ),
@@ -163,7 +164,7 @@ class _Mini extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('● $label', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color)),
           Text.rich(TextSpan(children: [
-            TextSpan(text: '$value', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            TextSpan(text: n(value), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
             TextSpan(text: ' $unit', style: const TextStyle(fontSize: 11, color: C.sub)),
           ])),
         ]),
@@ -203,7 +204,7 @@ class _OrderCard extends StatelessWidget {
           Row(children: [
             const Icon(Icons.shopping_bag_outlined, size: 16, color: C.sub),
             const SizedBox(width: 6),
-            Text('${o.itemsCount} items', style: const TextStyle(fontSize: 12, color: C.sub)),
+            Text(tr('{n} items', {'n': o.itemsCount}), style: const TextStyle(fontSize: 12, color: C.sub)),
             const SizedBox(width: 10),
             PayLogo(payOf(o.paymentMethod), height: 18),
             if (o.paymentStatus == 'paid') const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.check_circle, size: 14, color: C.green)),

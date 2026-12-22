@@ -3,6 +3,7 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../i18n.dart';
 import '../call_log.dart';
 import 'chat.dart';
 
@@ -37,16 +38,16 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
           if (snap.connectionState != ConnectionState.done) return const Scaffold(body: Center(child: CircularProgressIndicator()));
           if (snap.hasError) return Scaffold(appBar: AppBar(), body: Center(child: Text('${snap.error}')));
           final o = snap.data;
-          if (o == null) return const Scaffold(body: Center(child: Text('No orders yet.', style: TextStyle(color: C.sub))));
+          if (o == null) return Scaffold(body: Center(child: Text(tr('No orders yet.'), style: const TextStyle(color: C.sub))));
           return Scaffold(
             appBar: AppBar(
               automaticallyImplyLeading: !widget.latest,
               centerTitle: true,
               title: Column(children: [
                 Text(o.customerName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                Text('Order #${o.shortNumber} • ${money(o.total)}', style: mono(11, C.sub)),
+                Text(tr('Order #{number} • {total}', {'number': o.shortNumber, 'total': money(o.total)}), style: mono(11, C.sub)),
               ]),
-              actions: [Padding(padding: const EdgeInsets.only(right: 12), child: SmallButton('Call', icon: Icons.call, onPressed: () => callAndLog(context, o).then((c) => c != null ? setState(() => future = _load()) : null)))],
+              actions: [Padding(padding: const EdgeInsets.only(right: 12), child: SmallButton(tr('Call'), icon: Icons.call, onPressed: () => callAndLog(context, o).then((c) => c != null ? setState(() => future = _load()) : null)))],
             ),
             body: Column(children: [
               Padding(
@@ -54,7 +55,7 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(color: C.chip, borderRadius: BorderRadius.circular(10)),
-                  child: Row(children: [_seg('Timeline', 0), _seg('Chat', 1)]),
+                  child: Row(children: [_seg(tr('Timeline'), 0), _seg(tr('Chat'), 1)]),
                 ),
               ),
               Expanded(child: tab == 0 ? _timeline(o) : ChatPanel(order: o)),
@@ -92,19 +93,19 @@ class _OrderTrackingScreenState extends State<OrderTrackingScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Text(o.courier.isEmpty ? 'Standard Delivery' : '${o.courier[0].toUpperCase()}${o.courier.substring(1)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(o.courier.isEmpty ? tr('Standard Delivery') : '${o.courier[0].toUpperCase()}${o.courier.substring(1)}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(width: 8),
                   Pill(o.label, o.color, dot: false),
                 ]),
-                Text('${o.tracking.isEmpty ? 'No tracking ID yet' : o.tracking} • ${money(o.total)} (${o.paymentMethod.toUpperCase()})', style: mono(11, C.sub)),
+                Text('${o.tracking.isEmpty ? tr('No tracking ID yet') : o.tracking} • ${money(o.total)} (${o.paymentMethod.toUpperCase()})', style: mono(11, C.sub)),
               ]),
             ),
           ]),
         ),
-        SectionLabel('Order lifecycle', trailing: Text('${o.timeline.length} Events', style: const TextStyle(fontSize: 11, color: C.sub))),
+        SectionLabel(tr('Order lifecycle'), trailing: Text(tr('{n} Events', {'n': o.timeline.length}), style: const TextStyle(fontSize: 11, color: C.sub))),
         AppCard(
           child: Column(children: [
-            if (o.timeline.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No events recorded yet.', style: TextStyle(color: C.sub))),
+            if (o.timeline.isEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(tr('No events recorded yet.'), style: const TextStyle(color: C.sub))),
             for (final (i, e) in o.timeline.indexed)
               IntrinsicHeight(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

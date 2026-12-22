@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'i18n.dart';
 import 'models.dart';
 import 'push.dart';
 import 'screens/order_detail.dart';
@@ -40,24 +41,25 @@ class Notifier extends ChangeNotifier {
     try {
       await _plugin.initialize(
         settings: const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_notification')),
-        onDidReceiveNotificationResponse: (r) {
-          final payload = r.payload ?? '';
-          if (payload.startsWith('chat:')) {
-            final id = int.tryParse(payload.substring(5));
-            if (id != null) navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: id, openChat: true)));
-            return;
-          }
-          final id = int.tryParse(payload);
-          if (id != null) navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderDetailScreen(id)));
-        },
+        onDidReceiveNotificationResponse: (r) => _openPayload(r.payload),
       );
+      // The app was closed and opened by tapping one of our notifications: go to that order.
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) _openPayload(launch!.notificationResponse?.payload);
       // Chat gets its own channel so its sound and settings can be changed separately from new orders.
       await _plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(const AndroidNotificationChannel('chat', 'Customer messages', description: 'A customer wrote to you', importance: Importance.high));
+          ?.createNotificationChannel(AndroidNotificationChannel('chat', tr('Customer messages'), description: tr('A customer wrote to you'), importance: Importance.high));
       await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
       _ready = true;
     } catch (_) {}
+  }
+
+  void _openPayload(String? payload) {
+    final p = payload ?? '';
+    final chat = p.startsWith('chat:');
+    final id = int.tryParse(chat ? p.substring(5) : p);
+    if (id != null) openOrderFromNotification(id, chat: chat);
   }
 
   /// Start watching the current store; call again when the store or login changes.
@@ -144,13 +146,13 @@ class Notifier extends ChangeNotifier {
   }
 
   void _alertChat(ChatUnread u) {
-    final title = 'Message from ${u.name}';
+    final title = tr('Message from {name}', {'name': u.name});
     messengerKey.currentState?.showSnackBar(SnackBar(
       content: Text('$title — ${u.body}'),
       backgroundColor: C.primary,
       duration: const Duration(seconds: 6),
       action: SnackBarAction(
-        label: 'OPEN',
+        label: tr('OPEN'),
         textColor: Colors.white,
         onPressed: () => navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: u.latestOrderId, openChat: true))),
       ),
@@ -161,8 +163,8 @@ class Notifier extends ChangeNotifier {
       title: title,
       body: u.body,
       payload: 'chat:${u.latestOrderId}',
-      notificationDetails: const NotificationDetails(
-        android: AndroidNotificationDetails('chat', 'Customer messages', channelDescription: 'A customer wrote to you', importance: Importance.high, priority: Priority.high),
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails('chat', tr('Customer messages'), channelDescription: tr('A customer wrote to you'), importance: Importance.high, priority: Priority.high),
       ),
     );
   }
@@ -195,8 +197,8 @@ class Notifier extends ChangeNotifier {
 
   void _alert(List<OrderSummary> fresh) {
     final one = fresh.length == 1 ? fresh.first : null;
-    final title = one == null ? '${fresh.length} new orders' : 'New order #${one.shortNumber}';
-    final body = one == null ? fresh.map((o) => o.customerName).join(', ') : '${one.customerName} · ${money(one.total)} · ${one.itemsCount} items';
+    final title = one == null ? tr('{n} new orders', {'n': fresh.length}) : tr('New order #{number}', {'number': one.shortNumber});
+    final body = one == null ? fresh.map((o) => o.customerName).join(', ') : '${one.customerName} · ${money(one.total)} · ${tr('{n} items', {'n': one.itemsCount})}';
 
     messengerKey.currentState?.showSnackBar(SnackBar(
       content: Text('$title — $body'),
@@ -205,7 +207,7 @@ class Notifier extends ChangeNotifier {
       action: one == null
           ? null
           : SnackBarAction(
-              label: 'VIEW',
+              label: tr('VIEW'),
               textColor: Colors.white,
               onPressed: () => navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderDetailScreen(one.id))),
             ),
@@ -217,11 +219,11 @@ class Notifier extends ChangeNotifier {
       title: title,
       body: body,
       payload: one == null ? null : '${one.id}',
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'new_orders',
-          'New orders',
-          channelDescription: 'Alerts when a customer places a new order',
+          tr('New orders'),
+          channelDescription: tr('Alerts when a customer places a new order'),
           importance: Importance.high,
           priority: Priority.high,
         ),
@@ -231,3 +233,22 @@ class Notifier extends ChangeNotifier {
 }
 
 final notifier = Notifier();
+
+/// Opens the order (or its chat) a notification is about. Switches to the right store first when the
+/// alert is for another store this person works in, and waits until the app's screens are ready.
+Future<void> openOrderFromNotification(int orderId, {bool chat = false, int? tenantId}) async {
+  if (tenantId != null && api.store?.id != tenantId) {
+    final target = api.stores.where((s) => s.id == tenantId).firstOrNull;
+    if (target == null) return; // signed out of that store since
+    await api.selectStore(target);
+  }
+  void open() => navigatorKey.currentState?.push(MaterialPageRoute(
+        builder: (_) => chat ? OrderTrackingScreen(orderId: orderId, openChat: true) : OrderDetailScreen(orderId),
+      ));
+  // At launch, or right after a store switch, the navigator may not be built yet: open after the next frame.
+  if (navigatorKey.currentState == null || tenantId != null) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => open());
+  } else {
+    open();
+  }
+}

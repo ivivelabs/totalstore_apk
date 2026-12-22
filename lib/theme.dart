@@ -113,3 +113,33 @@ class BrandMark extends StatelessWidget {
         child: Image.asset('assets/brand/logo.png', width: size, height: size, semanticLabel: 'KenaBecha'),
       );
 }
+
+/// The store's own logo, like the web dashboard, or the KenaBecha mark when it hasn't uploaded one.
+class StoreMark extends StatelessWidget {
+  const StoreMark({super.key, this.url, this.size = 26});
+
+  final String? url;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = BrandMark(size: size);
+    if (url == null) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: Container(
+        color: Colors.white,
+        width: size,
+        height: size,
+        child: Image.network(
+          url!,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => fallback,
+          loadingBuilder: (_, child, progress) => progress == null ? child : fallback,
+        ),
+      ),
+    );
+  }
+}

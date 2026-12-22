@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api.dart';
+import 'i18n.dart';
+import 'models.dart';
 import 'theme.dart';
 
 class AppCard extends StatelessWidget {
@@ -78,17 +80,44 @@ class Tag extends StatelessWidget {
       );
 }
 
+/// A round avatar: the photo at [url] when there is one, otherwise [initials] (also while it loads or if it fails).
 class Avatar extends StatelessWidget {
   final String initials;
   final double size;
-  const Avatar(this.initials, {super.key, this.size = 36});
+  final String? url;
+  const Avatar(this.initials, {super.key, this.size = 36, this.url});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final fallback = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
+      child: Text(initials, style: TextStyle(fontSize: size * .33, fontWeight: FontWeight.w700, color: C.sub)),
+    );
+    if (url == null) return fallback;
+    return ClipOval(
+      child: Image.network(
+        url!,
         width: size,
         height: size,
-        alignment: Alignment.center,
-        decoration: const BoxDecoration(color: C.chip, shape: BoxShape.circle),
-        child: Text(initials, style: TextStyle(fontSize: size * .33, fontWeight: FontWeight.w700, color: C.sub)),
+        fit: BoxFit.cover,
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+        errorBuilder: (_, _, _) => fallback,
+        loadingBuilder: (_, child, progress) => progress == null ? child : fallback,
+      ),
+    );
+  }
+}
+
+/// The signed-in person's avatar: their photo, or their initials.
+class MeAvatar extends StatelessWidget {
+  final double size;
+  const MeAvatar({super.key, this.size = 36});
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: api,
+        builder: (_, _) => Avatar(initialsOf(api.user?.name ?? ''), size: size, url: api.user?.avatarUrl),
       );
 }
 
@@ -326,7 +355,7 @@ class _Dash extends CustomPainter {
 void toast(BuildContext c, String msg) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
 
-void soon(BuildContext c, [String what = 'This']) => toast(c, '$what isn\'t connected to the backend yet.');
+void soon(BuildContext c, [String? what]) => toast(c, tr('{what} isn\'t connected to the backend yet.', {'what': tr(what ?? 'This')}));
 
 /// Loads data from the API, shows spinner/error states, supports pull-to-refresh
 /// and optional background polling so the screen stays in sync with the web app.
@@ -400,7 +429,7 @@ class LoaderState<T> extends State<Loader<T>> with WidgetsBindingObserver {
               const SizedBox(height: 10),
               Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
               const SizedBox(height: 12),
-              OutlinedButton(onPressed: reload, child: const Text('Retry')),
+              OutlinedButton(onPressed: reload, child: Text(tr('Retry'))),
             ]),
           ),
         ),
@@ -418,7 +447,7 @@ class CopyRow extends StatelessWidget {
   Widget build(BuildContext context) => InkWell(
         onTap: () {
           Clipboard.setData(ClipboardData(text: value));
-          toast(context, '$label copied');
+          toast(context, tr('{label} copied', {'label': label}));
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 5),
@@ -441,7 +470,7 @@ void showStoreSwitcher(BuildContext context) {
     backgroundColor: Colors.white,
     builder: (_) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Padding(padding: const EdgeInsets.all(16), child: Text('Switch store', style: Txt.heading(20))),
+        Padding(padding: const EdgeInsets.all(16), child: Text(tr('Switch store'), style: Txt.heading(20))),
         const Divider(height: 1, color: C.line),
         for (final st in api.stores)
           ListTile(

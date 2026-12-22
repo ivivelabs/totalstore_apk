@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'i18n.dart';
 import 'theme.dart';
 
 double _d(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -8,7 +9,7 @@ String money(num v) {
   final s = v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
   final parts = s.split('.');
   final whole = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  return '$taka$whole${parts.length > 1 ? '.${parts[1]}' : ''}';
+  return '$taka${n(whole)}${parts.length > 1 ? '.${n(parts[1])}' : ''}';
 }
 
 String initialsOf(String name) {
@@ -22,25 +23,32 @@ String timeAgo(String? iso) {
   if (t == null) return '';
   final now = DateTime.now();
   final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  final clock = '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour >= 12 ? 'PM' : 'AM'}';
+  final clock = '${n(h)}:${n(t.minute.toString().padLeft(2, '0'))} ${t.hour >= 12 ? 'PM' : 'AM'}';
   if (t.year == now.year && t.month == now.month && t.day == now.day) return clock;
   const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return '${m[t.month - 1]} ${t.day}, $clock';
+  return '${tr(m[t.month - 1])} ${n(t.day)}, $clock';
 }
+
+String? _url(dynamic v) => v is String && v.isNotEmpty ? v : null;
 
 class Store {
   final int id;
   final String name;
   final bool isOwner;
-  Store(this.id, this.name, this.isOwner);
-  factory Store.fromJson(Map j) => Store(_i(j['id']), '${j['name']}', j['is_owner'] == true);
+  /// The store's logo from its branding settings; null shows the KenaBecha mark.
+  final String? logoUrl;
+  Store(this.id, this.name, this.isOwner, [this.logoUrl]);
+  factory Store.fromJson(Map j) => Store(_i(j['id']), '${j['name']}', j['is_owner'] == true, _url(j['logo_url']));
 }
 
 class User {
   final int id;
   final String name, email;
-  User(this.id, this.name, this.email);
-  factory User.fromJson(Map j) => User(_i(j['id']), '${j['name']}', '${j['email']}');
+  final String? phone;
+  /// The person's profile photo; null shows their initials.
+  final String? avatarUrl;
+  User(this.id, this.name, this.email, [this.phone, this.avatarUrl]);
+  factory User.fromJson(Map j) => User(_i(j['id']), '${j['name']}', '${j['email']}', _url(j['phone']), _url(j['avatar_url']));
 }
 
 class Stats {
@@ -114,16 +122,16 @@ class CallLog {
 }
 
 /// The ways a call can go, offered after each call (the server also sends the list with the order).
-const defaultCallOutcomes = [
-  ('confirmed', 'Confirmed the order'),
-  ('answered', 'Answered'),
-  ('no_answer', 'No answer'),
-  ('busy', 'Busy'),
-  ('switched_off', 'Phone off / unreachable'),
-  ('call_back', 'Asked to call back'),
-  ('wrong_number', 'Wrong number'),
-  ('cancel_request', 'Wants to cancel'),
-];
+List<(String, String)> get defaultCallOutcomes => [
+      ('confirmed', tr('Confirmed the order')),
+      ('answered', tr('Answered')),
+      ('no_answer', tr('No answer')),
+      ('busy', tr('Busy')),
+      ('switched_off', tr('Phone off / unreachable')),
+      ('call_back', tr('Asked to call back')),
+      ('wrong_number', tr('Wrong number')),
+      ('cancel_request', tr('Wants to cancel')),
+    ];
 
 /// WooCommerce order statuses, shown with the app's own colours.
 enum Woo {
@@ -135,9 +143,13 @@ enum Woo {
   refunded('refunded', 'Refunded', 'Money returned. Stock was put back', Icons.undo),
   failed('failed', 'Failed', 'Payment failed. Stock was put back', Icons.error_outline);
 
-  final String slug, label, hint;
+  final String slug, _label, _hint;
   final IconData icon;
-  const Woo(this.slug, this.label, this.hint, this.icon);
+  const Woo(this.slug, this._label, this._hint, this.icon);
+
+  /// The status name and what it means, in the app's language.
+  String get label => tr(_label);
+  String get hint => tr(_hint);
 
   Color get color => switch (this) {
         Woo.pending => C.orange,
@@ -190,13 +202,13 @@ String placedAt(String? iso) {
   if (t == null) return '';
   final now = DateTime.now();
   final today = t.year == now.year && t.month == now.month && t.day == now.day;
-  return today ? 'Today at ${timeAgo(iso)}' : timeAgo(iso);
+  return today ? tr('Today at {time}', {'time': timeAgo(iso)}) : timeAgo(iso);
 }
 
 /// Display metadata for the status buckets the API returns.
 class Bucket {
   // Kept for the 4 coarse buckets returned by the API list.
-  static String label(String b) => const {
+  static String label(String b) => tr(const {
         'new': 'New',
         'preparing': 'Preparing',
         'ready': 'Ready to Ship',
@@ -204,7 +216,7 @@ class Bucket {
         'delivered': 'Delivered',
         'cancelled': 'Cancelled',
         'returned': 'Returned',
-      }[b] ?? b;
+      }[b] ?? b);
   static Color color(String b) => const {
         'new': C.red,
         'preparing': C.orange,
@@ -237,7 +249,7 @@ class OrderSummary {
         createdAt = '${j['created_at'] ?? ''}',
         total = _d(j['total']),
         customerId = j['customer'] == null ? null : _i(j['customer']['id']),
-        customerName = '${j['customer']?['name'] ?? 'Guest'}',
+        customerName = '${j['customer']?['name'] ?? tr('Guest')}',
         customerPhone = '${j['customer']?['phone'] ?? ''}',
         address = '${j['shipping_address'] ?? ''}',
         city = '${j['shipping_city'] ?? ''}';
@@ -415,7 +427,7 @@ class ChatThread {
         count = _i(j['count']),
         unread = _i(j['unread']),
         orderNumber = '${j['order_number']}',
-        customerName = '${j['customer_name'] ?? 'Customer'}',
+        customerName = '${j['customer_name'] ?? tr('Customer')}',
         customerPhone = '${j['customer_phone'] ?? ''}'.replaceAll('null', ''),
         last = ChatMessage(j['last']);
   String get shortNumber => orderNumber.split('-').last;
@@ -429,7 +441,7 @@ class ChatUnread {
       : count = _i(j['unread']),
         latestId = _i(j['latest_id']),
         latestOrderId = _i(j['latest_order_id']),
-        name = '${j['latest_name'] ?? 'A customer'}',
+        name = '${j['latest_name'] ?? tr('A customer')}',
         body = '${j['latest_body'] ?? ''}';
 }
 

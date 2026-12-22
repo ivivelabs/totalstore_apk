@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'contact.dart';
+import 'i18n.dart';
 import 'models.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -12,7 +13,7 @@ import 'widgets.dart';
 Future<CallLog?> callAndLog(BuildContext context, OrderDetail order) async {
   final phone = order.customerPhone;
   if (phone.replaceAll(RegExp(r'[^\d+]'), '').isEmpty) {
-    toast(context, 'This customer has no phone number.');
+    toast(context, tr('This customer has no phone number.'));
     return null;
   }
   final back = _BackInApp();
@@ -30,7 +31,7 @@ Future<CallLog?> logCallSheet(BuildContext context, OrderDetail order) async {
     backgroundColor: Colors.white,
     builder: (_) => _CallOutcomeSheet(order),
   );
-  if (saved != null && context.mounted) toast(context, 'Call saved to the order history');
+  if (saved != null && context.mounted) toast(context, tr('Call saved to the order history'));
   return saved;
 }
 
@@ -101,29 +102,29 @@ class _CallOutcomeSheetState extends State<_CallOutcomeSheet> {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('How did the call go?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(tr('How did the call go?'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text('${widget.order.customerName} · ${widget.order.customerPhone}', style: mono(12, C.sub)),
           const SizedBox(height: 14),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final (key, label) in widget.order.callOutcomes)
-              ChoiceChip(label: Text(label), selected: outcome == key, onSelected: busy ? null : (_) => setState(() => outcome = key)),
+              ChoiceChip(label: Text(tr(label)), selected: outcome == key, onSelected: busy ? null : (_) => setState(() => outcome = key)),
           ]),
           const SizedBox(height: 14),
           TextField(
             controller: note,
             maxLength: 500,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Note (optional)', hintText: 'e.g. deliver after 5pm, call back tomorrow'),
+            decoration: InputDecoration(labelText: tr('Note (optional)'), hintText: tr('e.g. deliver after 5pm, call back tomorrow')),
           ),
           const SizedBox(height: 8),
           Row(children: [
-            TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: const Text('Skip')),
+            TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: Text(tr('Skip'))),
             const Spacer(),
             FilledButton.icon(
               onPressed: outcome == null || busy ? null : save,
               icon: const Icon(Icons.check),
-              label: Text(busy ? 'Saving...' : 'Save'),
+              label: Text(busy ? tr('Saving...') : tr('Save')),
             ),
           ]),
         ]),
@@ -145,7 +146,7 @@ class CallHistory extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(calls[i].label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(tr(calls[i].label), style: const TextStyle(fontWeight: FontWeight.w700)),
                   if (calls[i].note.isNotEmpty) Text(calls[i].note, style: const TextStyle(fontSize: 13)),
                   Text([_when(calls[i].at), if (calls[i].calledBy.isNotEmpty) calls[i].calledBy].join(' · '), style: const TextStyle(fontSize: 11, color: C.sub)),
                 ]),
@@ -160,6 +161,6 @@ class CallHistory extends StatelessWidget {
     if (t == null) return '';
     String two(int n) => n.toString().padLeft(2, '0');
     final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-    return '${t.day}/${t.month} ${two(h)}:${two(t.minute)} ${t.hour < 12 ? 'AM' : 'PM'}';
+    return '${n(t.day)}/${n(t.month)} ${n(two(h))}:${n(two(t.minute))} ${t.hour < 12 ? 'AM' : 'PM'}';
   }
 }

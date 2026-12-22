@@ -4,6 +4,7 @@ import '../models.dart';
 import '../pay_badge.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../i18n.dart';
 import 'catalog.dart';
 import '../notifier.dart';
 import 'order_confirmation.dart';
@@ -75,9 +76,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     final v = await showDialog<String>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Fulfillment note'),
-        content: TextField(controller: c, maxLines: 3, decoration: const InputDecoration(hintText: 'Packaging instructions or promo tag')),
-        actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('Save'))],
+        title: Text(tr('Fulfillment note')),
+        content: TextField(controller: c, maxLines: 3, decoration: InputDecoration(hintText: tr('Packaging instructions or promo tag'))),
+        actions: [TextButton(onPressed: () => Navigator.pop(d), child: Text(tr('Cancel'))), TextButton(onPressed: () => Navigator.pop(d, c.text), child: Text(tr('Save')))],
       ),
     );
     if (v != null) setState(() => notes = v.trim());
@@ -89,11 +90,11 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Column(children: [
-          Text('${(api.store?.name ?? '').toUpperCase()} • NEW ORDER', style: const TextStyle(fontSize: 9, color: C.sub, letterSpacing: .5)),
-          const Text('Create Order', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          Text('${(api.store?.name ?? '').toUpperCase()} • ${tr('NEW ORDER')}', style: const TextStyle(fontSize: 9, color: C.sub, letterSpacing: .5)),
+          Text(tr('Create Order'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         ]),
         centerTitle: true,
-        actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Tag('$count of 4')))],
+        actions: [Padding(padding: const EdgeInsets.only(right: 16), child: Center(child: Tag(tr('{n} of 4', {'n': count}))))],
       ),
       body: Column(children: [
         Padding(
@@ -130,21 +131,21 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Selected Buyer', style: TextStyle(fontSize: 10, color: C.sub)),
-                Text(buyer?.name ?? 'None yet', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(tr('Selected Buyer'), style: const TextStyle(fontSize: 10, color: C.sub)),
+                Text(buyer?.name ?? tr('None yet'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               ]),
             ),
-            SizedBox(width: 240, child: PrimaryButton('Continue to Products', icon: Icons.arrow_forward, trailingIcon: true, onPressed: buyer == null ? null : () => setState(() => step = 1))),
+            SizedBox(width: 240, child: PrimaryButton(tr('Continue to Products'), icon: Icons.arrow_forward, trailingIcon: true, onPressed: buyer == null ? null : () => setState(() => step = 1))),
           ])
         else if (step == 1) ...[
-          PrimaryButton('Continue to Delivery (${money(subtotal)})', icon: Icons.arrow_forward, trailingIcon: true, onPressed: cart.isEmpty ? null : () => setState(() => step = 2)),
-          const Padding(padding: EdgeInsets.only(top: 6), child: Text('Step 2/4', style: TextStyle(fontSize: 10, color: C.sub))),
+          PrimaryButton(tr('Continue to Delivery ({amount})', {'amount': money(subtotal)}), icon: Icons.arrow_forward, trailingIcon: true, onPressed: cart.isEmpty ? null : () => setState(() => step = 2)),
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Step 2/4'), style: const TextStyle(fontSize: 10, color: C.sub))),
         ] else ...[
-          PrimaryButton(busy ? 'Creating...' : 'Create Order (${money(subtotal + fee)})', icon: Icons.check_circle_outline, onPressed: busy ? null : submit),
-          TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: const Text('Cancel', style: TextStyle(color: C.sub))),
+          PrimaryButton(busy ? tr('Creating...') : tr('Create Order ({amount})', {'amount': money(subtotal + fee)}), icon: Icons.check_circle_outline, onPressed: busy ? null : submit),
+          TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: Text(tr('Cancel'), style: const TextStyle(color: C.sub))),
         ],
         if (step > 0)
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: busy ? null : () => setState(() => step--), icon: const Icon(Icons.arrow_back, size: 14), label: const Text('Back'))),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: busy ? null : () => setState(() => step--), icon: const Icon(Icons.arrow_back, size: 14), label: Text(tr('Back')))),
       ]),
     );
   }
@@ -168,22 +169,22 @@ class _CustomerStepState extends State<_CustomerStep> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('New customer'),
+        title: Text(tr('New customer')),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(controller: name, decoration: const InputDecoration(labelText: 'Full name')),
-            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
-            TextField(controller: address, decoration: const InputDecoration(labelText: 'Delivery address')),
-            TextField(controller: city, decoration: const InputDecoration(labelText: 'City')),
+            TextField(controller: name, decoration: InputDecoration(labelText: tr('Full name'))),
+            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: tr('Phone'))),
+            TextField(controller: address, decoration: InputDecoration(labelText: tr('Delivery address'))),
+            TextField(controller: city, decoration: InputDecoration(labelText: tr('City'))),
           ]),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Use customer'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))), TextButton(onPressed: () => Navigator.pop(d, true), child: Text(tr('Use customer')))],
       ),
     );
     if (ok == true && name.text.trim().isNotEmpty && phone.text.trim().isNotEmpty) {
       widget.onSelect(CustomerItem({'name': name.text.trim(), 'phone': phone.text.trim(), 'address': address.text.trim(), 'city': city.text.trim()}));
     } else if (ok == true && mounted) {
-      toast(context, 'Name and phone are required');
+      toast(context, tr('Name and phone are required'));
     }
   }
 
@@ -196,23 +197,23 @@ class _CustomerStepState extends State<_CustomerStep> {
           final sel = widget.selected;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Row(children: [
-              const Text('STEP 1: CUSTOMER SELECTION', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: C.secondary)),
+              Text(tr('STEP 1: CUSTOMER SELECTION'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: C.secondary)),
               const Spacer(),
-              const Text('Step 2: Details', style: TextStyle(fontSize: 10, color: C.sub)),
+              Text(tr('Step 2: Details'), style: const TextStyle(fontSize: 10, color: C.sub)),
             ]),
             const SizedBox(height: 8),
-            const Text('Who is this order for?', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            const Text('Select a recorded buyer or initialize a new customer profile.', style: TextStyle(color: C.sub, fontSize: 13)),
+            Text(tr('Who is this order for?'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+            Text(tr('Select a recorded buyer or initialize a new customer profile.'), style: const TextStyle(color: C.sub, fontSize: 13)),
             const SizedBox(height: 12),
-            SearchField('Search existing customer (name or phone)', onSubmitted: (v) => setState(() => future = api.customers(search: v.trim()))),
+            SearchField(tr('Search existing customer (name or phone)'), onSubmitted: (v) => setState(() => future = api.customers(search: v.trim()))),
             const SizedBox(height: 12),
             Row(children: [
-              Expanded(child: Stat('Active repeat', '${meta['total'] ?? '–'}', dot: C.secondary, sub: 'accounts')),
+              Expanded(child: Stat(tr('Active repeat'), n(meta['total'] ?? '–'), dot: C.secondary, sub: tr('accounts'))),
               const SizedBox(width: 12),
-              Expanded(child: Stat('Dhaka region', '${meta['dhaka_pct'] ?? '–'}%', dot: C.tertiary, sub: 'coverage')),
+              Expanded(child: Stat(tr('Dhaka region'), '${n(meta['dhaka_pct'] ?? '–')}%', dot: C.tertiary, sub: tr('coverage'))),
             ]),
             const SizedBox(height: 14),
-            SectionLabel('Recent customers', trailing: Text('${list.length} shown', style: const TextStyle(fontSize: 11, color: C.sub))),
+            SectionLabel(tr('Recent customers'), trailing: Text(tr('{n} shown', {'n': list.length}), style: const TextStyle(fontSize: 11, color: C.sub))),
             if (snap.connectionState != ConnectionState.done) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
             if (snap.hasError) Text('${snap.error}', style: const TextStyle(color: C.sub)),
             for (final c in list)
@@ -223,30 +224,30 @@ class _CustomerStepState extends State<_CustomerStep> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [Expanded(child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))), Tag('${c.totalOrders} orders')]),
+                      Row(children: [Expanded(child: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))), Tag(tr('{n} orders', {'n': c.totalOrders}))]),
                       Text('${c.phone}  ·  ${c.city}', style: mono(11, C.sub)),
                       const SizedBox(height: 6),
                       Wrap(spacing: 6, children: [
-                        if (c.address.isNotEmpty) const Tag('Address on file'),
-                        if (c.lastOrderAt != null) Tag('Last: ${timeAgo(c.lastOrderAt)}'),
+                        if (c.address.isNotEmpty) Tag(tr('Address on file')),
+                        if (c.lastOrderAt != null) Tag(tr('Last: {time}', {'time': timeAgo(c.lastOrderAt)})),
                       ]),
                     ]),
                   ),
                 ]),
               ),
-            DashedButton('Create New Customer', Icons.add, createNew),
+            DashedButton(tr('Create New Customer'), Icons.add, createNew),
             if (sel != null)
               AppCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    const Text('SELECTED ADDRESS SUMMARY', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: C.sub)),
+                    Text(tr('SELECTED ADDRESS SUMMARY'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: C.sub)),
                     const Spacer(),
-                    GestureDetector(onTap: widget.onEditNote, child: const Text('Edit Notes', style: TextStyle(fontSize: 12, color: C.secondary, fontWeight: FontWeight.w700))),
+                    GestureDetector(onTap: widget.onEditNote, child: Text(tr('Edit Notes'), style: const TextStyle(fontSize: 12, color: C.secondary, fontWeight: FontWeight.w700))),
                   ]),
                   const SizedBox(height: 6),
-                  Text(sel.area.isEmpty ? 'No address on file' : sel.area, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(sel.area.isEmpty ? tr('No address on file') : sel.area, style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 6),
-                  const Row(children: [Icon(Icons.info_outline, size: 13, color: C.sub), SizedBox(width: 4), Text('COD Available', style: TextStyle(fontSize: 11, color: C.sub))]),
+                  Row(children: [const Icon(Icons.info_outline, size: 13, color: C.sub), const SizedBox(width: 4), Text(tr('COD Available'), style: const TextStyle(fontSize: 11, color: C.sub))]),
                 ]),
               ),
           ]);
@@ -296,16 +297,16 @@ class _ProductStepState extends State<_ProductStep> {
       builder: (context, snap) {
         final list = snap.data?.items ?? [];
         return ListView(padding: const EdgeInsets.all(16), children: [
-          SearchField('Search products by name or SKU...', onSubmitted: (v) {
+          SearchField(tr('Search products by name or SKU...'), onSubmitted: (v) {
             query = v.trim();
             reload();
           }),
           const SizedBox(height: 10),
-          FilterChips(['All Catalog', ...cats.map((c) => c.name)], cat, (i) {
+          FilterChips([tr('All Catalog'), ...cats.map((c) => c.name)], cat, (i) {
             cat = i;
             reload();
           }),
-          SectionLabel('Available Products (${list.length} ready)', trailing: Text(api.store?.name ?? '', style: const TextStyle(fontSize: 11, color: C.secondary, fontWeight: FontWeight.w700))),
+          SectionLabel(tr('Available Products ({n} ready)', {'n': list.length}), trailing: Text(api.store?.name ?? '', style: const TextStyle(fontSize: 11, color: C.secondary, fontWeight: FontWeight.w700))),
           if (snap.connectionState != ConnectionState.done) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           if (snap.hasError) Text('${snap.error}'),
           for (final p in list)
@@ -319,14 +320,14 @@ class _ProductStepState extends State<_ProductStep> {
                     Text(p.categories.join(' / '), style: const TextStyle(fontSize: 12, color: C.sub)),
                     Text.rich(TextSpan(children: [
                       TextSpan(text: money(p.price), style: const TextStyle(fontWeight: FontWeight.w800)),
-                      TextSpan(text: '  •  In stock: ${p.stock}', style: const TextStyle(fontSize: 11, color: C.sub)),
+                      TextSpan(text: '  •  ${tr('In stock: {n}', {'n': p.stock})}', style: const TextStyle(fontSize: 11, color: C.sub)),
                     ])),
                   ]),
                 ),
                 OutlinedButton.icon(
                   onPressed: p.stock <= 0 ? null : () => add(p),
                   icon: const Icon(Icons.add, size: 14),
-                  label: const Text('Add'),
+                  label: Text(tr('Add')),
                   style: OutlinedButton.styleFrom(foregroundColor: C.text, side: const BorderSide(color: C.text), visualDensity: VisualDensity.compact),
                 ),
               ]),
@@ -340,12 +341,12 @@ class _ProductStepState extends State<_ProductStep> {
                 child: Row(children: [
                   const Icon(Icons.shopping_bag_outlined, size: 18),
                   const SizedBox(width: 8),
-                  Text('Selected Items (${cart.length})', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(tr('Selected Items ({n})', {'n': cart.length}), style: const TextStyle(fontWeight: FontWeight.w800)),
                   const Spacer(),
-                  const Tag('Draft Line Items'),
+                  Tag(tr('Draft Line Items')),
                 ]),
               ),
-              if (cart.isEmpty) const Padding(padding: EdgeInsets.fromLTRB(14, 0, 14, 14), child: Text('No products added yet.', style: TextStyle(color: C.sub))),
+              if (cart.isEmpty) Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 14), child: Text(tr('No products added yet.'), style: const TextStyle(color: C.sub))),
               for (final l in cart) ...[
                 const Divider(height: 1, color: C.line),
                 Padding(
@@ -354,13 +355,13 @@ class _ProductStepState extends State<_ProductStep> {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(l.product.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('${money(l.product.price)} unit', style: const TextStyle(fontSize: 11, color: C.sub)),
+                        Text(tr('{price} unit', {'price': money(l.product.price)}), style: const TextStyle(fontSize: 11, color: C.sub)),
                         GestureDetector(
                           onTap: () {
                             cart.remove(l);
                             widget.onChanged();
                           },
-                          child: const Padding(padding: EdgeInsets.only(top: 6), child: Row(children: [Icon(Icons.delete_outline, size: 14, color: C.red), Text(' Remove', style: TextStyle(color: C.red, fontSize: 11))])),
+                          child: Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [const Icon(Icons.delete_outline, size: 14, color: C.red), Text(' ${tr('Remove')}', style: const TextStyle(color: C.red, fontSize: 11))])),
                         ),
                       ]),
                     ),
@@ -368,7 +369,7 @@ class _ProductStepState extends State<_ProductStep> {
                       decoration: BoxDecoration(border: Border.all(color: C.line), borderRadius: BorderRadius.circular(8)),
                       child: Row(children: [
                         InkWell(onTap: l.qty > 1 ? () { l.qty--; widget.onChanged(); } : null, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.remove, size: 16))),
-                        Text('${l.qty}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text(n(l.qty), style: const TextStyle(fontWeight: FontWeight.w800)),
                         InkWell(onTap: l.qty < l.product.stock ? () { l.qty++; widget.onChanged(); } : null, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.add, size: 16))),
                       ]),
                     ),
@@ -376,7 +377,7 @@ class _ProductStepState extends State<_ProductStep> {
                       width: 78,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                         Text(money(l.total), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                        const Text('LINE TOTAL', style: TextStyle(fontSize: 8, color: C.sub)),
+                        Text(tr('LINE TOTAL'), style: const TextStyle(fontSize: 8, color: C.sub)),
                       ]),
                     ),
                   ]),
@@ -386,8 +387,8 @@ class _ProductStepState extends State<_ProductStep> {
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(children: [
-                  const Text('Subtotal', style: TextStyle(fontWeight: FontWeight.w800)),
-                  const Text('  Taxes & shipping added in Step 3', style: TextStyle(fontSize: 10, color: C.sub)),
+                  Text(tr('Subtotal'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Flexible(child: Text('  ${tr('Taxes & shipping added in Step 3')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: C.sub))),
                   const Spacer(),
                   Text(money(sub), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
                 ]),
@@ -401,8 +402,8 @@ class _ProductStepState extends State<_ProductStep> {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Fulfillment Note (Optional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                  Text(widget.notes.isEmpty ? 'Add packaging instructions or promo tag' : widget.notes, style: const TextStyle(fontSize: 11, color: C.sub)),
+                  Text(tr('Fulfillment Note (Optional)'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                  Text(widget.notes.isEmpty ? tr('Add packaging instructions or promo tag') : widget.notes, style: const TextStyle(fontSize: 11, color: C.sub)),
                 ]),
               ),
               const Icon(Icons.chevron_right, color: C.sub),
@@ -429,9 +430,9 @@ class _ReviewStep extends StatelessWidget {
     final sub = cart.fold<double>(0, (a, l) => a + l.total);
     final fee = zones[zone].$5.toDouble();
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Row(children: [Text('Delivery & Review', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), Spacer(), Text('75% Completed', style: TextStyle(fontSize: 11, color: C.sub))]),
+      Row(children: [Text(tr('Delivery & Review'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), const Spacer(), Text(tr('75% Completed'), style: const TextStyle(fontSize: 11, color: C.sub))]),
       const SizedBox(height: 12),
-      SectionLabel('Customer & delivery', trailing: GestureDetector(onTap: onEditBuyer, child: const Text('Edit Link', style: TextStyle(fontSize: 11, color: C.secondary, fontWeight: FontWeight.w700)))),
+      SectionLabel(tr('Customer & delivery'), trailing: GestureDetector(onTap: onEditBuyer, child: Text(tr('Edit Link'), style: const TextStyle(fontSize: 11, color: C.secondary, fontWeight: FontWeight.w700)))),
       AppCard(
         child: Column(children: [
           Row(children: [
@@ -443,17 +444,17 @@ class _ReviewStep extends StatelessWidget {
                 Text(buyer.phone, style: mono(11, C.sub)),
               ]),
             ),
-            if (buyer.verified) const Tag('Verified'),
+            if (buyer.verified) Tag(tr('Verified')),
           ]),
           const Divider(height: 20, color: C.line),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Icon(Icons.location_on_outlined, size: 18, color: C.sub),
             const SizedBox(width: 8),
-            Expanded(child: Text(buyer.area.isEmpty ? 'No address provided' : buyer.area, style: const TextStyle(fontWeight: FontWeight.w600))),
+            Expanded(child: Text(buyer.area.isEmpty ? tr('No address provided') : buyer.area, style: const TextStyle(fontWeight: FontWeight.w600))),
           ]),
         ]),
       ),
-      const SectionLabel('Delivery method'),
+      SectionLabel(tr('Delivery method')),
       AppCard(
         padding: EdgeInsets.zero,
         child: Column(children: [
@@ -468,8 +469,8 @@ class _ReviewStep extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [Text(z.$2, style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(width: 8), Tag(z.$3)]),
-                      Text(z.$4, style: const TextStyle(fontSize: 11, color: C.sub)),
+                      Row(children: [Text(tr(z.$2), style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(width: 8), Tag(tr(z.$3))]),
+                      Text(tr(z.$4), style: const TextStyle(fontSize: 11, color: C.sub)),
                     ]),
                   ),
                   Text(money(z.$5), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -479,37 +480,37 @@ class _ReviewStep extends StatelessWidget {
           ],
         ]),
       ),
-      const SectionLabel('Payment method'),
+      SectionLabel(tr('Payment method')),
       AppCard(
         padding: EdgeInsets.zero,
         child: Column(children: [
-          _pay(false, Pay.cod, 'Cash on Delivery', 'Customer pays cash when the parcel arrives'),
+          _pay(false, Pay.cod, tr('Cash on Delivery'), tr('Customer pays cash when the parcel arrives')),
           const Divider(height: 1, color: C.line),
-          _pay(true, Pay.bkash, 'bKash — pay before delivery', 'Customer gets a payment link by SMS. The order confirms itself when they pay.'),
+          _pay(true, Pay.bkash, tr('bKash — pay before delivery'), tr('Customer gets a payment link by SMS. The order confirms itself when they pay.')),
         ]),
       ),
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Row(children: [
-          const Text('Other wallets, coming soon:', style: TextStyle(fontSize: 11, color: C.sub)),
+          Text(tr('Other wallets, coming soon:'), style: const TextStyle(fontSize: 11, color: C.sub)),
           const SizedBox(width: 8),
           for (final w in [Pay.nagad, Pay.rocket, Pay.upay]) ...[PayLogo(w, height: 18, muted: true), const SizedBox(width: 6)],
         ]),
       ),
-      SectionLabel('Order summary', trailing: Text('${cart.length} items', style: const TextStyle(fontSize: 11, color: C.sub))),
+      SectionLabel(tr('Order summary'), trailing: Text(tr('{n} items', {'n': cart.length}), style: const TextStyle(fontSize: 11, color: C.sub))),
       AppCard(
         child: Column(children: [
           for (final l in cart)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(children: [
-                Expanded(child: Text('${l.product.title} × ${l.qty}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(child: Text('${l.product.title} × ${n(l.qty)}', style: const TextStyle(fontWeight: FontWeight.w600))),
                 Text(money(l.total), style: const TextStyle(fontWeight: FontWeight.w700)),
               ]),
             ),
-          KeyValue('Delivery Fee', money(fee)),
+          KeyValue(tr('Delivery Fee'), money(fee)),
           const Divider(color: C.line),
-          KeyValue('TOTAL', money(sub + fee), bold: true),
+          KeyValue(tr('TOTAL'), money(sub + fee), bold: true),
         ]),
       ),
     ]);

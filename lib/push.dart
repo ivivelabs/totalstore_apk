@@ -1,11 +1,8 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'api.dart';
 import 'notifier.dart';
-import 'screens/order_detail.dart';
-import 'screens/order_tracking.dart';
 
 /// Firebase Cloud Messaging: lets the server alert this phone about new orders even when the app is closed.
 /// If Firebase isn't configured (no google-services.json) or the phone can't register, [active] stays false
@@ -54,13 +51,12 @@ class Push {
     }
   }
 
+  /// Tapped a push alert: a customer message opens its conversation, anything else opens the order,
+  /// in the store the alert is for.
   void _open(RemoteMessage m) {
     final id = int.tryParse('${m.data['order_id'] ?? ''}');
     if (id == null) return;
-    // A customer message opens its conversation; anything else opens the order.
-    navigatorKey.currentState?.push(MaterialPageRoute(
-      builder: (_) => m.data['type'] == 'chat' ? OrderTrackingScreen(orderId: id, openChat: true) : OrderDetailScreen(id),
-    ));
+    openOrderFromNotification(id, chat: m.data['type'] == 'chat', tenantId: int.tryParse('${m.data['tenant_id'] ?? ''}'));
   }
 }
 

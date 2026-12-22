@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'customer.dart';
 import 'delivery_settings.dart';
 import 'payment_settings.dart';
+import 'profile.dart';
 import 'sales.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -20,30 +22,33 @@ class MoreScreen extends StatelessWidget {
           load: api.stats,
           builder: (context, st, reload) => ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
             Row(children: [
-              const BrandMark(size: 26),
+              StoreMark(url: s?.logoUrl, size: 26),
               const SizedBox(width: 8),
-              const Text('KenaBecha', style: TextStyle(fontWeight: FontWeight.w800)),
+              Flexible(child: Text(s?.name ?? 'KenaBecha', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
               const Spacer(),
               const Icon(Icons.search),
               const SizedBox(width: 14),
-              GestureDetector(onTap: () => soon(context, 'Help'), child: const Icon(Icons.help_outline)),
+              GestureDetector(onTap: () => soon(context, tr('Help')), child: const Icon(Icons.help_outline)),
             ]),
             const SizedBox(height: 14),
             Row(children: [
-              Text('More', style: Txt.title()),
+              Text(tr('More'), style: Txt.title()),
               const Spacer(),
-              const Pill('Accepting Orders', C.green),
+              Pill(tr('Accepting Orders'), C.green),
             ]),
             const SizedBox(height: 12),
             AppCard(
               onTap: () => _switchStore(context),
               child: Column(children: [
                 Row(children: [
-                  Avatar(initialsOf(u?.name ?? ''), size: 52),
+                  GestureDetector(
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
+                    child: const MeAvatar(size: 52),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [Flexible(child: Text(u?.name ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))), const SizedBox(width: 6), if (s?.isOwner == true) const Tag('Owner')]),
+                      Row(children: [Flexible(child: Text(u?.name ?? '', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))), const SizedBox(width: 6), if (s?.isOwner == true) Tag(tr('Owner'))]),
                       Text('${s?.name ?? ''} (#STORE-${s?.id})', style: const TextStyle(fontSize: 12, color: C.sub)),
                       if (api.stores.length > 1)
                         Padding(
@@ -54,7 +59,7 @@ class MoreScreen extends StatelessWidget {
                             child: Row(mainAxisSize: MainAxisSize.min, children: [
                               const Icon(Icons.swap_horiz, size: 14, color: C.primary),
                               const SizedBox(width: 4),
-                              Text('Switch store (${api.stores.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.primary)),
+                              Text(tr('Switch store ({n})', {'n': api.stores.length}), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.primary)),
                             ]),
                           ),
                         ),
@@ -64,43 +69,45 @@ class MoreScreen extends StatelessWidget {
                 ]),
                 const SizedBox(height: 12),
                 Row(children: [
-                  Expanded(child: _kpi('MERCHANT LEVEL', '—')),
+                  Expanded(child: _kpi(tr('MERCHANT LEVEL'), '—')),
                   const SizedBox(width: 10),
-                  Expanded(child: _kpi('FULFILLMENT RATE', st.fulfillmentRate == null ? '—' : '${st.fulfillmentRate}%')),
+                  Expanded(child: _kpi(tr('FULFILLMENT RATE'), st.fulfillmentRate == null ? '—' : '${n(st.fulfillmentRate)}%')),
                 ]),
               ]),
             ),
-            const SectionLabel('Business'),
+            SectionLabel(tr('Business')),
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(children: [
-                _row(Icons.people_outline, 'Customers', '${st.customers} accounts registered', null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen()))),
+                _row(Icons.people_outline, tr('Customers'), tr('{n} accounts registered', {'n': st.customers}), null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomersScreen()))),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.insights, 'Sales & Analytics', money(st.todaySales) + ' today', st.changePct == null ? null : '${st.changePct! >= 0 ? '+' : ''}${st.changePct}%', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen()))),
+                _row(Icons.insights, tr('Sales & Analytics'), tr('{amount} today', {'amount': money(st.todaySales)}), st.changePct == null ? null : '${st.changePct! >= 0 ? '+' : ''}${n(st.changePct)}%', () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SalesScreen()))),
               ]),
             ),
-            const SectionLabel('Store & fulfillment'),
+            SectionLabel(tr('Store & fulfillment')),
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(children: [
-                _row(Icons.storefront_outlined, 'Store Profile & Hours', 'Not set', null, () => soon(context, 'Store profile')),
+                _row(Icons.storefront_outlined, tr('Store Profile & Hours'), tr('Not set'), null, () => soon(context, tr('Store profile'))),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.local_shipping_outlined, 'Delivery Settings', 'Zones, fees & couriers', null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeliverySettingsScreen()))),
+                _row(Icons.local_shipping_outlined, tr('Delivery Settings'), tr('Zones, fees & couriers'), null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeliverySettingsScreen()))),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.payments_outlined, 'Payment Methods', 'Cash, bKash, cards, bank transfer', null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentSettingsScreen()))),
+                _row(Icons.payments_outlined, tr('Payment Methods'), tr('Cash, bKash, cards, bank transfer'), null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentSettingsScreen()))),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.warehouse_outlined, 'Inventory & Warehouses', 'Catalog stock', null, () => soon(context, 'Warehouses')),
+                _row(Icons.warehouse_outlined, tr('Inventory & Warehouses'), tr('Catalog stock'), null, () => soon(context, tr('Warehouses'))),
               ]),
             ),
-            const SectionLabel('Preferences & app'),
+            SectionLabel(tr('Preferences & app')),
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(children: [
-                _row(Icons.notifications_none, 'Push Notifications', 'Orders, Messages', null, () => soon(context, 'Push notifications')),
+                _row(Icons.translate, tr('Language'), lang.isBangla ? 'বাংলা' : 'English', null, () => showLanguagePicker(context)),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.shield_outlined, 'Account & Security', null, null, () => soon(context, 'Account settings')),
+                _row(Icons.notifications_none, tr('Push Notifications'), tr('Orders, Messages'), null, () => soon(context, tr('Push notifications'))),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.help_outline, 'Help & Support', null, null, () => soon(context, 'Support')),
+                _row(Icons.person_outline, tr('My Profile'), tr('Photo and name'), null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
+                const Divider(height: 1, color: C.line),
+                _row(Icons.help_outline, tr('Help & Support'), null, null, () => soon(context, tr('Support'))),
               ]),
             ),
             const SizedBox(height: 4),
@@ -110,7 +117,7 @@ class MoreScreen extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: api.logout,
-                child: const Padding(padding: EdgeInsets.all(16), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.logout, color: C.red, size: 18), SizedBox(width: 8), Text('Log out', style: TextStyle(color: C.red, fontWeight: FontWeight.w700))])),
+                child: Padding(padding: const EdgeInsets.all(16), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.logout, color: C.red, size: 18), const SizedBox(width: 8), Text(tr('Log out'), style: const TextStyle(color: C.red, fontWeight: FontWeight.w700))])),
               ),
             ),
             const SizedBox(height: 12),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -81,11 +82,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         backgroundColor: Colors.white,
         builder: (s) => SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Take photo'), onTap: () {
+            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(tr('Take photo')), onTap: () {
               Navigator.pop(s);
               addPhotos(ImageSource.camera);
             }),
-            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose from gallery'), onTap: () {
+            ListTile(leading: const Icon(Icons.photo_library_outlined), title: Text(tr('Choose from gallery')), onTap: () {
               Navigator.pop(s);
               addPhotos(ImageSource.gallery);
             }),
@@ -95,12 +96,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   Future<void> save() async {
     if (!form.currentState!.validate()) return;
-    if (editing != null && photosChanged && photoCount == 0) return toast(context, 'Keep at least one photo.');
+    if (editing != null && photosChanged && photoCount == 0) return toast(context, tr('Keep at least one photo.'));
     setState(() => busy = true);
     try {
       final p = editing == null ? await _create() : await _update(editing!);
       if (!mounted) return;
-      toast(context, editing != null ? 'Product saved' : (publish ? 'Product added to your shop' : 'Saved as draft'));
+      toast(context, editing != null ? tr('Product saved') : (publish ? tr('Product added to your shop') : tr('Saved as draft')));
       Navigator.pop(context, p);
     } catch (e) {
       if (mounted) {
@@ -130,11 +131,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => AlertDialog(
-        title: const Text('Delete product?'),
-        content: Text('"${p.title}" will be removed from your shop. Past orders keep their details.'),
+        title: Text(tr('Delete product?')),
+        content: Text(tr('"{name}" will be removed from your shop. Past orders keep their details.', {'name': p.title})),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(d, true), style: TextButton.styleFrom(foregroundColor: C.red), child: const Text('Delete')),
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(tr('Cancel'))),
+          TextButton(onPressed: () => Navigator.pop(d, true), style: TextButton.styleFrom(foregroundColor: C.red), child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -143,7 +144,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     try {
       await api.deleteProduct(p.id);
       if (!mounted) return;
-      toast(context, 'Product deleted');
+      toast(context, tr('Product deleted'));
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -167,9 +168,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   String? _money(String? v, {bool required = false}) {
     final t = (v ?? '').trim();
-    if (t.isEmpty) return required ? 'Required' : null;
+    if (t.isEmpty) return required ? tr('Required') : null;
     final n = double.tryParse(t);
-    return n == null || n < 0 ? 'Enter a valid amount' : null;
+    return n == null || n < 0 ? tr('Enter a valid amount') : null;
   }
 
   InputDecoration _dec(String label, {String? hint, String? prefix}) => InputDecoration(
@@ -187,15 +188,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final amount = [FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}'))];
     return Scaffold(
       appBar: AppBar(
-        title: Text(editing == null ? 'New Product' : 'Edit Product', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        title: Text(editing == null ? tr('New Product') : tr('Edit Product'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         actions: [
-          if (editing != null) IconButton(tooltip: 'Delete product', onPressed: busy ? null : delete, icon: const Icon(Icons.delete_outline, color: C.red)),
+          if (editing != null) IconButton(tooltip: tr('Delete product'), onPressed: busy ? null : delete, icon: const Icon(Icons.delete_outline, color: C.red)),
         ],
       ),
       body: Form(
         key: form,
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          const SectionLabel('Photos'),
+          SectionLabel(tr('Photos')),
           SizedBox(
             height: 84,
             child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -208,7 +209,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                       child: Image.network(kept[i].url, width: 84, height: 84, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(width: 84, height: 84, color: C.chip, child: const Icon(Icons.image_not_supported_outlined, color: C.neutral))),
                     ),
                     if (i == 0)
-                      Positioned(left: 4, bottom: 4, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), color: Colors.black54, child: const Text('COVER', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)))),
+                      Positioned(left: 4, bottom: 4, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), color: Colors.black54, child: Text(tr('COVER'), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)))),
                     Positioned(
                       right: 0,
                       top: 0,
@@ -225,7 +226,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   child: Stack(children: [
                     ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.memory(photos[i].$1, width: 84, height: 84, fit: BoxFit.cover)),
                     if (i == 0 && kept.isEmpty)
-                      Positioned(left: 4, bottom: 4, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), color: Colors.black54, child: const Text('COVER', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)))),
+                      Positioned(left: 4, bottom: 4, child: Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1), color: Colors.black54, child: Text(tr('COVER'), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)))),
                     Positioned(
                       right: 0,
                       top: 0,
@@ -246,23 +247,23 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                       const Icon(Icons.add_a_photo_outlined, color: C.sub),
                       const SizedBox(height: 4),
-                      Text('$photoCount/$maxPhotos', style: const TextStyle(fontSize: 11, color: C.sub)),
+                      Text('${n(photoCount)}/${n(maxPhotos)}', style: const TextStyle(fontSize: 11, color: C.sub)),
                     ]),
                   ),
                 ),
             ]),
           ),
           const SizedBox(height: 18),
-          const SectionLabel('Details'),
+          SectionLabel(tr('Details')),
           TextFormField(
             controller: title,
             textCapitalization: TextCapitalization.sentences,
-            decoration: _dec('Product name *'),
-            validator: (v) => (v ?? '').trim().isEmpty ? 'Required' : null,
+            decoration: _dec(tr('Product name *')),
+            validator: (v) => (v ?? '').trim().isEmpty ? tr('Required') : null,
           ),
           if (!pricing) ...[
             const SizedBox(height: 12),
-            const Text('This product has variations (sizes, colours…). Edit their prices and stock on the web dashboard.', style: TextStyle(fontSize: 12, color: C.sub)),
+            Text(tr('This product has variations (sizes, colours…). Edit their prices and stock on the web dashboard.'), style: const TextStyle(fontSize: 12, color: C.sub)),
           ],
           if (pricing) ...[
           const SizedBox(height: 12),
@@ -272,7 +273,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 controller: price,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: amount,
-                decoration: _dec('Price *', prefix: '$taka '),
+                decoration: _dec(tr('Price *'), prefix: '$taka '),
                 validator: (v) => _money(v, required: true),
               ),
             ),
@@ -282,12 +283,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 controller: sale,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: amount,
-                decoration: _dec('Sale price', prefix: '$taka '),
+                decoration: _dec(tr('Sale price'), prefix: '$taka '),
                 validator: (v) {
                   final err = _money(v);
                   if (err != null || (v ?? '').trim().isEmpty) return err;
                   final p = double.tryParse(price.text);
-                  return p != null && double.parse(v!) >= p ? 'Must be below price' : null;
+                  return p != null && double.parse(v!) >= p ? tr('Must be below price') : null;
                 },
               ),
             ),
@@ -299,11 +300,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 controller: stock,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: _dec('Stock qty'),
+                decoration: _dec(tr('Stock qty')),
               ),
             ),
             const SizedBox(width: 12),
-            Expanded(child: TextFormField(controller: sku, decoration: _dec('SKU', hint: 'Optional'))),
+            Expanded(child: TextFormField(controller: sku, decoration: _dec('SKU', hint: tr('Optional')))),
           ]),
           ],
           const SizedBox(height: 12),
@@ -311,11 +312,11 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             controller: desc,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: _dec('Description', hint: 'Size, material, what\'s in the box...'),
+            decoration: _dec(tr('Description'), hint: tr("Size, material, what's in the box...")),
           ),
           if (cats.isNotEmpty) ...[
             const SizedBox(height: 18),
-            const SectionLabel('Categories'),
+            SectionLabel(tr('Categories')),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final c in cats)
                 FilterChip(
@@ -328,15 +329,15 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
           const SizedBox(height: 12),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(editing == null ? 'Publish now' : 'Published', style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(publish ? 'Visible in your shop' : 'Draft: hidden from your shop until you publish it', style: const TextStyle(fontSize: 12, color: C.sub)),
+            title: Text(editing == null ? tr('Publish now') : tr('Published'), style: const TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(publish ? tr('Visible in your shop') : tr('Draft: hidden from your shop until you publish it'), style: const TextStyle(fontSize: 12, color: C.sub)),
             value: publish,
             onChanged: busy ? null : (v) => setState(() => publish = v),
           ),
         ]),
       ),
       bottomNavigationBar: BottomAction(children: [
-        PrimaryButton(busy ? 'Saving...' : editing != null ? 'Save Changes' : (publish ? 'Add to Shop' : 'Save Draft'), icon: Icons.check, onPressed: busy ? null : save),
+        PrimaryButton(busy ? tr('Saving...') : editing != null ? tr('Save Changes') : (publish ? tr('Add to Shop') : tr('Save Draft')), icon: Icons.check, onPressed: busy ? null : save),
       ]),
     );
   }

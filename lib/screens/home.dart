@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../notifier.dart';
 import '../shell.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'order_detail.dart';
+import 'profile.dart';
 
 class HomeScreen extends StatelessWidget {
   final ValueChanged<int> onNavigate;
@@ -18,7 +20,7 @@ class HomeScreen extends StatelessWidget {
 
   String get _greeting {
     final h = DateTime.now().hour;
-    return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    return h < 12 ? tr('Good morning') : h < 17 ? tr('Good afternoon') : tr('Good evening');
   }
 
   void _open(int filter) {
@@ -41,22 +43,22 @@ class HomeScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _todayCard(s),
               const SizedBox(height: 8),
-              SectionLabel('Needs attention',
-                  trailing: Text('Tap to open', style: const TextStyle(fontSize: 12, color: C.sub))),
+              SectionLabel(tr('Needs attention'),
+                  trailing: Text(tr('Tap to open'), style: const TextStyle(fontSize: 12, color: C.sub))),
               Row(children: [
-                Expanded(child: _attn('To confirm', s.woo['pending'] ?? 0, Icons.pending_actions, 1, highlight: true)),
+                Expanded(child: _attn(tr('To confirm'), s.woo['pending'] ?? 0, Icons.pending_actions, 1, highlight: true)),
                 const SizedBox(width: 10),
-                Expanded(child: _attn('Processing', s.woo['processing'] ?? 0, Icons.local_shipping_outlined, 2)),
+                Expanded(child: _attn(tr('Processing'), s.woo['processing'] ?? 0, Icons.local_shipping_outlined, 2)),
                 const SizedBox(width: 10),
-                Expanded(child: _attn('On hold', s.woo['on-hold'] ?? 0, Icons.pause_circle_outline, 3)),
+                Expanded(child: _attn(tr('On hold'), s.woo['on-hold'] ?? 0, Icons.pause_circle_outline, 3)),
               ]),
               const SizedBox(height: 8),
-              SectionLabel('Recent orders',
+              SectionLabel(tr('Recent orders'),
                   trailing: GestureDetector(
                     onTap: () => _open(0),
-                    child: const Text('View all →', style: TextStyle(fontSize: 13, color: C.secondary, fontWeight: FontWeight.w700)),
+                    child: Text(tr('View all →'), style: const TextStyle(fontSize: 13, color: C.secondary, fontWeight: FontWeight.w700)),
                   )),
-              if (recent.isEmpty) const AppCard(child: Text('No orders yet.', style: TextStyle(color: C.sub))),
+              if (recent.isEmpty) AppCard(child: Text(tr('No orders yet.'), style: const TextStyle(color: C.sub))),
               if (recent.isNotEmpty)
                 AppCard(
                   padding: EdgeInsets.zero,
@@ -104,17 +106,17 @@ class HomeScreen extends StatelessWidget {
   Widget _header(BuildContext context, String first) {
     final several = api.stores.length > 1;
     return Row(children: [
-      const BrandMark(size: 42),
+      StoreMark(url: api.store?.logoUrl, size: 42),
       const SizedBox(width: 12),
       Expanded(
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: several ? () => showStoreSwitcher(context) : null,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$_greeting, $first', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.sub)),
+            Text(tr('{greeting}, {name}', {'greeting': _greeting, 'name': first}), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.sub)),
             Row(children: [
               Flexible(child: Text(api.store?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: Txt.heading(22))),
-              if (several) const Icon(Icons.expand_more, size: 22, color: C.sub, semanticLabel: 'Switch store'),
+              if (several) Icon(Icons.expand_more, size: 22, color: C.sub, semanticLabel: tr('Switch store')),
             ]),
           ]),
         ),
@@ -122,7 +124,7 @@ class HomeScreen extends StatelessWidget {
       ListenableBuilder(
         listenable: notifier,
         builder: (_, _) => IconButton(
-          tooltip: 'New orders',
+          tooltip: tr('New orders'),
           onPressed: () {
             notifier.clearUnseen();
             _open(1);
@@ -130,11 +132,18 @@ class HomeScreen extends StatelessWidget {
           style: IconButton.styleFrom(backgroundColor: Colors.white, side: const BorderSide(color: C.line)),
           icon: Badge(
             isLabelVisible: notifier.unseen > 0,
-            label: Text('${notifier.unseen}'),
+            label: Text(n(notifier.unseen)),
             backgroundColor: C.red,
             child: const Icon(Icons.notifications_none, color: C.primary),
           ),
         ),
+      ),
+      const SizedBox(width: 6),
+      // Like the employee app: your photo (or initials) top-right opens your profile.
+      InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
+        child: const MeAvatar(size: 40),
       ),
     ]);
   }
@@ -147,24 +156,24 @@ class HomeScreen extends StatelessWidget {
       decoration: BoxDecoration(color: C.primary, borderRadius: BorderRadius.circular(20)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text("Today's sales", style: TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600)),
+          Text(tr("Today's sales"), style: const TextStyle(fontSize: 13, color: Colors.white70, fontWeight: FontWeight.w600)),
           const Spacer(),
           if (pct != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(color: C.brand, borderRadius: BorderRadius.circular(99)),
-              child: Text('${pct >= 0 ? '↗ +' : '↘ '}$pct% vs yesterday', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.primary)),
+              child: Text(tr('{change}% vs yesterday', {'change': '${pct >= 0 ? '↗ +' : '↘ '}${n(pct)}'}), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.primary)),
             ),
         ]),
         const SizedBox(height: 8),
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(money(s.todaySales), style: Txt.figure(38, Colors.white))),
         const SizedBox(height: 4),
-        Text('${money(s.todayPaid)} paid', style: const TextStyle(fontSize: 12, color: Colors.white60)),
+        Text(tr('{amount} paid', {'amount': money(s.todayPaid)}), style: const TextStyle(fontSize: 12, color: Colors.white60)),
         const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider(height: 1, color: Colors.white12)),
         Row(children: [
-          Expanded(child: _darkStat('Orders today', '${s.todayOrders}')),
-          Expanded(child: _darkStat('Processed', '${s.todayProcessed}')),
-          Expanded(child: _darkStat('To confirm', '${s.woo['pending'] ?? 0}', accent: true)),
+          Expanded(child: _darkStat(tr('Orders today'), n(s.todayOrders))),
+          Expanded(child: _darkStat(tr('Processed'), n(s.todayProcessed))),
+          Expanded(child: _darkStat(tr('To confirm'), n(s.woo['pending'] ?? 0), accent: true)),
         ]),
       ]),
     );
@@ -189,7 +198,7 @@ class HomeScreen extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(icon, size: 20, color: hot ? C.primary : C.sub),
             const SizedBox(height: 10),
-            Text('$count', style: Txt.figure(26)),
+            Text(n(count), style: Txt.figure(26)),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: C.sub, fontWeight: FontWeight.w600)),
           ]),
         ),

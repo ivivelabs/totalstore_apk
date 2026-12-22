@@ -3,6 +3,7 @@ import '../api.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../i18n.dart';
 
 /// Book the order's parcel with Steadfast, Pathao or RedX. Pops `true` when booked.
 class SendCourierScreen extends StatefulWidget {
@@ -96,7 +97,7 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
 
   Future<void> _send() async {
     if (provider == 'redx' && redxArea == null) {
-      toast(context, 'Choose the RedX delivery area');
+      toast(context, tr('Choose the RedX delivery area'));
       return;
     }
     setState(() => sending = true);
@@ -119,9 +120,9 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
       showDialog(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('Not booked'),
+          title: Text(tr('Not booked')),
           content: Text('$e'),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('OK')))],
         ),
       );
     }
@@ -132,7 +133,7 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
     final o = opts;
     return Scaffold(
       backgroundColor: C.bg,
-      appBar: AppBar(title: Text('Send #${widget.orderNumber} to courier', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+      appBar: AppBar(title: Text(tr('Send #{number} to courier', {'number': widget.orderNumber}), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
       body: o == null
           ? Center(
               child: error == null
@@ -140,32 +141,32 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
                       const SizedBox(height: 8),
-                      OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                      OutlinedButton(onPressed: _load, child: Text(tr('Retry'))),
                     ]),
             )
           : o.couriers.isEmpty
-              ? const Padding(
-                  padding: EdgeInsets.all(24),
+              ? Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Center(
                     child: Text(
-                      'No courier is set up for this store.\nAdd Steadfast, Pathao or RedX on the website under Settings → Shipping.',
+                      tr('No courier is set up for this store.\nAdd Steadfast, Pathao or RedX on the website under Settings → Shipping.'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: C.sub, height: 1.5),
+                      style: const TextStyle(color: C.sub, height: 1.5),
                     ),
                   ),
                 )
               : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-                  const SectionLabel('Deliver to'),
+                  SectionLabel(tr('Deliver to')),
                   AppCard(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(o.address.isEmpty ? 'No address on the order' : o.address, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(o.address.isEmpty ? tr('No address on the order') : o.address, style: const TextStyle(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 4),
                       Text(o.phone, style: mono(13, C.sub, FontWeight.w600)),
                       const Divider(height: 20),
-                      KeyValue('Cash to collect', o.codAmount == 0 ? '৳0 (paid online)' : '৳${o.codAmount.toStringAsFixed(0)}'),
+                      KeyValue(tr('Cash to collect'), o.codAmount == 0 ? tr('৳0 (paid online)') : '৳${n(o.codAmount.toStringAsFixed(0))}'),
                     ]),
                   ),
-                  const SectionLabel('Courier'),
+                  SectionLabel(tr('Courier')),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final c in o.couriers)
                       ChoiceChip(
@@ -178,22 +179,22 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
                       ),
                   ]),
                   if (provider == 'pathao') ...[
-                    const SectionLabel('Delivery area'),
+                    SectionLabel(tr('Delivery area')),
                     AppCard(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         if (o.pathaoPlace.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: Text('Pathao suggests: ${o.pathaoPlace}', style: const TextStyle(fontSize: 12, color: C.sub)),
+                            child: Text(tr('Pathao suggests: {place}', {'place': o.pathaoPlace}), style: const TextStyle(fontSize: 12, color: C.sub)),
                           ),
                         DropdownButtonFormField<int?>(
                           // Keyed so a new suggestion or list rebuilds the field with it.
                           key: ValueKey('city-$cityId-${cities.length}'),
                           initialValue: cities.any((c) => c.id == cityId) ? cityId : null,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'City'),
+                          decoration: InputDecoration(labelText: tr('City')),
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Auto (from address)')),
+                            DropdownMenuItem(value: null, child: Text(tr('Auto (from address)'))),
                             for (final c in cities) DropdownMenuItem(value: c.id, child: Text(c.name)),
                           ],
                           onChanged: (v) {
@@ -206,7 +207,7 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
                           key: ValueKey('zone-$cityId-$zoneId-${zones.length}'),
                           initialValue: zones.any((z) => z.id == zoneId) ? zoneId : null,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Zone'),
+                          decoration: InputDecoration(labelText: tr('Zone')),
                           items: [
                             const DropdownMenuItem(value: null, child: Text('—')),
                             for (final z in zones) DropdownMenuItem(value: z.id, child: Text(z.name)),
@@ -217,14 +218,14 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
                     ),
                   ],
                   if (provider == 'redx') ...[
-                    const SectionLabel('Delivery area'),
+                    SectionLabel(tr('Delivery area')),
                     AppCard(
                       child: InkWell(
                         onTap: redxAreas.isEmpty ? null : _pickRedxArea,
                         child: Row(children: [
                           Expanded(
                             child: Text(
-                              redxArea == null ? (redxAreas.isEmpty ? 'Loading RedX areas…' : 'Choose area') : redxArea!.name,
+                              redxArea == null ? tr(redxAreas.isEmpty ? 'Loading RedX areas…' : 'Choose area') : redxArea!.name,
                               style: TextStyle(fontWeight: FontWeight.w600, color: redxArea == null ? C.sub : C.text),
                             ),
                           ),
@@ -233,18 +234,18 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
                       ),
                     ),
                   ],
-                  const SectionLabel('Parcel'),
+                  SectionLabel(tr('Parcel')),
                   AppCard(
                     child: Column(children: [
                       TextField(
                         controller: weight,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Weight (kg)'),
+                        decoration: InputDecoration(labelText: tr('Weight (kg)')),
                       ),
                       TextField(
                         controller: note,
                         maxLength: 250,
-                        decoration: const InputDecoration(labelText: 'Note for the rider (optional)', counterText: ''),
+                        decoration: InputDecoration(labelText: tr('Note for the rider (optional)'), counterText: ''),
                       ),
                     ]),
                   ),
@@ -252,7 +253,7 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
       bottomNavigationBar: o == null || o.couriers.isEmpty
           ? null
           : BottomAction(children: [
-              PrimaryButton(sending ? 'Booking…' : 'Book parcel', icon: Icons.local_shipping_outlined, onPressed: sending ? null : _send),
+              PrimaryButton(tr(sending ? 'Booking…' : 'Book parcel'), icon: Icons.local_shipping_outlined, onPressed: sending ? null : _send),
             ]),
     );
   }
@@ -283,7 +284,7 @@ class _AreaPickerState extends State<_AreaPicker> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               autofocus: true,
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search area, district or post code'),
+              decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: tr('Search area, district or post code')),
               onChanged: (v) => setState(() => q = v),
             ),
           ),

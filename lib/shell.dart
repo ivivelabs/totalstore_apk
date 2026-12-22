@@ -4,6 +4,7 @@ import 'screens/home.dart';
 import 'screens/more.dart';
 import 'screens/chat.dart';
 import 'screens/orders.dart';
+import 'i18n.dart';
 import 'notifier.dart';
 import 'theme.dart';
 
@@ -44,11 +45,11 @@ class _ShellState extends State<Shell> {
             child: ListenableBuilder(
               listenable: notifier,
               builder: (_, _) => Row(children: [
-                _item(0, Icons.home_outlined, Icons.home_rounded, 'Home'),
-                _item(1, Icons.receipt_long_outlined, Icons.receipt_long, 'Orders', badge: notifier.toConfirm),
-                _item(2, Icons.inventory_2_outlined, Icons.inventory_2, 'Catalog'),
-                _item(3, Icons.chat_bubble_outline, Icons.chat_bubble, 'Messages', badge: notifier.unreadChat),
-                _item(4, Icons.more_horiz, Icons.more_horiz, 'More'),
+                _item(0, Icons.home_outlined, Icons.home_rounded, tr('Home')),
+                _item(1, Icons.receipt_long_outlined, Icons.receipt_long, tr('Orders'), badge: notifier.toConfirm),
+                _item(2, Icons.inventory_2_outlined, Icons.inventory_2, tr('Catalog')),
+                _item(3, Icons.chat_bubble_outline, Icons.chat_bubble, tr('Messages'), badge: notifier.unreadChat),
+                _item(4, Icons.more_horiz, Icons.more_horiz, tr('More')),
               ]),
             ),
           ),
@@ -72,7 +73,7 @@ class _ShellState extends State<Shell> {
       child: Semantics(
         button: true,
         selected: sel,
-        label: badge > 0 ? '$label, $badge' : label,
+        label: badge > 0 ? '$label, ${n(badge)}' : label,
         child: InkWell(
           onTap: () {
             if (i == 1) notifier.refreshToConfirm();
@@ -81,13 +82,13 @@ class _ShellState extends State<Shell> {
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
             Badge(
               isLabelVisible: badge > 0,
-              label: Text(badge > 99 ? '99+' : '$badge', style: const TextStyle(fontWeight: FontWeight.w700)),
+              label: Text(badge > 99 ? '${n(99)}+' : n(badge), style: const TextStyle(fontWeight: FontWeight.w700)),
               backgroundColor: C.red,
               offset: const Offset(2, -4),
               child: pill,
             ),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 11, fontWeight: sel ? FontWeight.w700 : FontWeight.w500, color: sel ? C.text : C.sub)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, fontWeight: sel ? FontWeight.w700 : FontWeight.w500, color: sel ? C.text : C.sub)),
           ]),
         ),
       ),

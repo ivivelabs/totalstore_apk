@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -59,11 +60,11 @@ class _CustomersScreenState extends State<CustomersScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Customers', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+        appBar: AppBar(title: Text(tr('Customers'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
         body: RefreshIndicator(
           onRefresh: refresh,
           child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
-            SearchField('Search name or phone...', scan: false, onSubmitted: (v) {
+            SearchField(tr('Search name or phone...'), scan: false, onSubmitted: (v) {
               query = v.trim();
               refresh();
             }),
@@ -82,10 +83,10 @@ class _CustomersScreenState extends State<CustomersScreen> {
                       Text(c.phone, style: mono(11, C.sub)),
                     ]),
                   ),
-                  Tag('${c.totalOrders} orders'),
+                  Tag(tr('{n} orders', {'n': c.totalOrders})),
                 ]),
               ),
-            if (more) Center(child: TextButton(onPressed: loadMore, child: const Text('Load more'))),
+            if (more) Center(child: TextButton(onPressed: loadMore, child: Text(tr('Load more')))),
           ]),
         ),
       );
@@ -111,35 +112,35 @@ class CustomerScreen extends StatelessWidget {
                       Text(c.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                       Text(c.phone, style: mono(12, C.sub)),
                       const SizedBox(height: 4),
-                      if (c.verified) const Pill('Verified Buyer', C.secondary, dot: false),
+                      if (c.verified) Pill(tr('Verified Buyer'), C.secondary, dot: false),
                     ]),
                   ),
                 ]),
                 const SizedBox(height: 14),
                 Row(children: [
-                  Expanded(child: GhostButton('Call', icon: Icons.call, onPressed: () => callCustomer(context, c.phone))),
+                  Expanded(child: GhostButton(tr('Call'), icon: Icons.call, onPressed: () => callCustomer(context, c.phone))),
                   const SizedBox(width: 10),
-                  Expanded(child: GhostButton('Message', icon: Icons.chat_outlined, onPressed: () => c.recent.isEmpty ? toast(context, 'This customer has no orders to message about yet.') : Navigator.push(context, MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: c.recent.first.id, openChat: true))))),
+                  Expanded(child: GhostButton(tr('Message'), icon: Icons.chat_outlined, onPressed: () => c.recent.isEmpty ? toast(context, tr('This customer has no orders to message about yet.')) : Navigator.push(context, MaterialPageRoute(builder: (_) => OrderTrackingScreen(orderId: c.recent.first.id, openChat: true))))),
                 ]),
               ]),
             ),
             AppCard(
               child: Row(children: [
-                _stat('${c.totalOrders}', 'Orders'),
-                _stat(money(c.totalSpent), 'Total Spent'),
-                _stat('${c.returns}', 'Returns'),
+                _stat(n(c.totalOrders), tr('Orders')),
+                _stat(money(c.totalSpent), tr('Total Spent')),
+                _stat(n(c.returns), tr('Returns')),
               ]),
             ),
             if (c.area.isNotEmpty)
               AppCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Row(children: [Icon(Icons.location_on_outlined, size: 14, color: C.sub), SizedBox(width: 4), Text('DELIVERY ADDRESS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: C.sub))]),
+                  Row(children: [const Icon(Icons.location_on_outlined, size: 14, color: C.sub), const SizedBox(width: 4), Text(tr('DELIVERY ADDRESS'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: C.sub))]),
                   const SizedBox(height: 6),
                   Text(c.area),
                 ]),
               ),
-            SectionLabel('Order History', trailing: Text('${c.recent.length} Recent', style: const TextStyle(fontSize: 11, color: C.sub))),
-            if (c.recent.isEmpty) const AppCard(child: Text('No orders yet.', style: TextStyle(color: C.sub))),
+            SectionLabel(tr('Order History'), trailing: Text(tr('{n} Recent', {'n': c.recent.length}), style: const TextStyle(fontSize: 11, color: C.sub))),
+            if (c.recent.isEmpty) AppCard(child: Text(tr('No orders yet.'), style: const TextStyle(color: C.sub))),
             if (c.recent.isNotEmpty)
               AppCard(
                 padding: EdgeInsets.zero,
@@ -154,7 +155,7 @@ class CustomerScreen extends StatelessWidget {
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               Text('#${o.shortNumber} • ${placedAt(o.createdAt)}', style: mono(12, null, FontWeight.w600)),
-                              Text('${o.itemsCount} items ordered', style: const TextStyle(fontSize: 12, color: C.sub)),
+                              Text(tr('{n} items ordered', {'n': o.itemsCount}), style: const TextStyle(fontSize: 12, color: C.sub)),
                             ]),
                           ),
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -169,7 +170,7 @@ class CustomerScreen extends StatelessWidget {
               ),
           ]),
           bottomNavigationBar: BottomAction(children: [
-            PrimaryButton('Create Order for ${c.name.split(' ').first}', icon: Icons.add,
+            PrimaryButton(tr('Create Order for {name}', {'name': c.name.split(' ').first}), icon: Icons.add,
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CreateOrderScreen(customer: c)))),
           ]),
         ),

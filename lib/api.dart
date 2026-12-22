@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'i18n.dart';
 import 'models.dart';
 
 class ApiException implements Exception {
@@ -87,6 +88,46 @@ class Api extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Saves the account returned by a profile change, keeping the stores as they are.
+  Future<void> _setUser(dynamic r) async {
+    user = User.fromJson(r['user']);
+    try {
+      final p = await SharedPreferences.getInstance();
+      final s = p.getString('session');
+      if (s != null) await p.setString('session', jsonEncode({...jsonDecode(s), 'user': r['user']}));
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> updateName(String name) async => _setUser(await _req('PATCH', '/auth/profile', body: {'name': name}));
+
+  Future<void> removeAvatar() async => _setUser(await _req('DELETE', '/auth/avatar'));
+
+  /// Uploads a new profile photo (replaces the old one).
+  Future<void> uploadAvatar(List<int> bytes, String filename) async {
+    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/auth/avatar'))
+      ..headers.addAll(authHeaders)
+      ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: filename));
+    http.Response res;
+    try {
+      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+    } on TimeoutException {
+      throw ApiException(tr('Upload took too long. Try a smaller photo.'));
+    } catch (_) {
+      throw ApiException(tr('Cannot reach the server. Check your connection.'));
+    }
+    dynamic j;
+    try {
+      j = jsonDecode(res.body);
+    } catch (_) {}
+    if (res.statusCode >= 400) {
+      final errs = j is Map ? j['errors'] : null;
+      final first = errs is Map && errs.isNotEmpty ? (errs.values.first as List).first : null;
+      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? tr('Could not upload the photo ({code})', {'code': res.statusCode})}', res.statusCode);
+    }
+    await _setUser(j);
+  }
+
   Future<void> selectStore(Store s) async {
     store = s;
     await _save(null);
@@ -116,6 +157,7 @@ class Api extends ChangeNotifier {
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: query?..removeWhere((_, v) => v.isEmpty));
     final headers = {
       'Accept': 'application/json',
+      'Accept-Language': lang.code,
       'Content-Type': 'application/json',
       if (auth && token != null) 'Authorization': 'Bearer $token',
       if (auth && store != null) 'X-Tenant-ID': '${store!.id}',
@@ -126,14 +168,15 @@ class Api extends ChangeNotifier {
       res = await switch (method) {
         'POST' => http.post(uri, headers: headers, body: enc),
         'PUT' => http.put(uri, headers: headers, body: enc),
+        'PATCH' => http.patch(uri, headers: headers, body: enc),
         'DELETE' => http.delete(uri, headers: headers, body: enc),
         _ => http.get(uri, headers: headers),
       }
           .timeout(const Duration(seconds: 20));
     } on TimeoutException {
-      throw ApiException('The server took too long to respond.');
+      throw ApiException(tr('The server took too long to respond.'));
     } catch (_) {
-      throw ApiException('Cannot reach the server. Check your connection.');
+      throw ApiException(tr('Cannot reach the server. Check your connection.'));
     }
     dynamic j;
     try {
@@ -142,12 +185,12 @@ class Api extends ChangeNotifier {
     if (res.statusCode == 401 && auth) {
       token = null;
       notifyListeners();
-      throw ApiException('Session expired. Please sign in again.', 401);
+      throw ApiException(tr('Session expired. Please sign in again.'), 401);
     }
     if (res.statusCode >= 400) {
       final errs = j is Map ? j['errors'] : null;
       final first = errs is Map && errs.isNotEmpty ? (errs.values.first as List).first : null;
-      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? 'Request failed (${res.statusCode})'}', res.statusCode);
+      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? tr('Request failed ({code})', {'code': res.statusCode})}', res.statusCode);
     }
     return j;
   }
@@ -219,13 +262,14 @@ class Api extends ChangeNotifier {
       ..files.add(http.MultipartFile.fromBytes('image', photo, filename: photoName));
     final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 40)));
     final j = jsonDecode(res.body);
-    if (res.statusCode >= 400) throw ApiException('${j is Map ? (j['message'] ?? 'Upload failed') : 'Upload failed'}', res.statusCode);
+    if (res.statusCode >= 400) throw ApiException('${j is Map ? (j['message'] ?? tr('Upload failed')) : tr('Upload failed')}', res.statusCode);
     return ChatMessage(j['data']);
   }
 
   /// Headers for loading private files (chat photos) with Image.network.
   Map<String, String> get authHeaders => {
         'Accept': 'application/json',
+        'Accept-Language': lang.code,
         if (token != null) 'Authorization': 'Bearer $token',
         if (store != null) 'X-Tenant-ID': '${store!.id}',
       };
@@ -306,9 +350,9 @@ class Api extends ChangeNotifier {
     try {
       res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
     } on TimeoutException {
-      throw ApiException('Upload took too long. Try fewer or smaller photos.');
+      throw ApiException(tr('Upload took too long. Try fewer or smaller photos.'));
     } catch (_) {
-      throw ApiException('Cannot reach the server. Check your connection.');
+      throw ApiException(tr('Cannot reach the server. Check your connection.'));
     }
     dynamic j;
     try {
@@ -317,12 +361,12 @@ class Api extends ChangeNotifier {
     if (res.statusCode == 401) {
       token = null;
       notifyListeners();
-      throw ApiException('Session expired. Please sign in again.', 401);
+      throw ApiException(tr('Session expired. Please sign in again.'), 401);
     }
     if (res.statusCode >= 400) {
       final errs = j is Map ? j['errors'] : null;
       final first = errs is Map && errs.isNotEmpty ? (errs.values.first as List).first : null;
-      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? 'Could not save product (${res.statusCode})'}', res.statusCode);
+      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? tr('Could not save product ({code})', {'code': res.statusCode})}', res.statusCode);
     }
     return j['data'];
   }

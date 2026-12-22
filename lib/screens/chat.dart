@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../contact.dart';
 import '../models.dart';
 import '../notifier.dart';
@@ -77,7 +78,7 @@ class _ChatPanelState extends State<ChatPanel> {
       text.clear();
       await load();
     } on ApiException catch (e) {
-      if (mounted) toast(context, channel == 'sms' ? 'SMS could not be sent. ${e.message}' : e.message);
+      if (mounted) toast(context, channel == 'sms' ? tr('SMS could not be sent. {error}', {'error': e.message}) : e.message);
       await load(quiet: true);
     } finally {
       if (mounted) setState(() => sending = false);
@@ -101,8 +102,8 @@ class _ChatPanelState extends State<ChatPanel> {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * .75),
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 14, 20, 16), children: [
-            const Text('Quick replies', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const Text('Tap one to put it in the message box, then edit or send.', style: TextStyle(fontSize: 12, color: C.sub)),
+            Text(tr('Quick replies'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(tr('Tap one to put it in the message box, then edit or send.'), style: const TextStyle(fontSize: 12, color: C.sub)),
             const SizedBox(height: 12),
             for (final q in quickRepliesFor(o))
               Padding(
@@ -145,23 +146,23 @@ class _ChatPanelState extends State<ChatPanel> {
       builder: (ctx) => Padding(
         padding: EdgeInsets.fromLTRB(20, 16, 20, 16 + MediaQuery.of(ctx).viewInsets.bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text("Add the customer's reply", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(tr("Add the customer's reply"), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          const Text('For replies that came by phone, SMS or WhatsApp. Type what they said so it is saved with this order.', style: TextStyle(fontSize: 12, color: C.sub)),
+          Text(tr('For replies that came by phone, SMS or WhatsApp. Type what they said so it is saved with this order.'), style: const TextStyle(fontSize: 12, color: C.sub)),
           const SizedBox(height: 12),
           TextField(
             controller: c,
             autofocus: true,
             maxLines: 3,
             decoration: InputDecoration(
-              hintText: 'e.g. Please deliver after 6 PM',
+              hintText: tr('e.g. Please deliver after 6 PM'),
               filled: true,
               fillColor: C.bg,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
             ),
           ),
           const SizedBox(height: 12),
-          PrimaryButton('Save reply', onPressed: () => Navigator.pop(ctx, c.text.trim())),
+          PrimaryButton(tr('Save reply'), onPressed: () => Navigator.pop(ctx, c.text.trim())),
         ]),
       ),
     );
@@ -177,7 +178,7 @@ class _ChatPanelState extends State<ChatPanel> {
   @override
   Widget build(BuildContext context) {
     final list = messages;
-    final items = o.items.map((l) => '${l.quantity} × ${l.name}').join(', ');
+    final items = o.items.map((l) => '${n(l.quantity)} × ${l.name}').join(', ');
     return Column(children: [
       // Pinned order summary, so you never have to leave the chat to check what the customer ordered.
       Container(
@@ -187,7 +188,7 @@ class _ChatPanelState extends State<ChatPanel> {
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text('Order #${o.shortNumber}', style: mono(12, null, FontWeight.w700)),
+            Text(tr('Order #{n}', {'n': o.shortNumber}), style: mono(12, null, FontWeight.w700)),
             const Spacer(),
             Pill(o.woo.label, o.woo.color, icon: o.woo.icon),
           ]),
@@ -212,9 +213,9 @@ class _ChatPanelState extends State<ChatPanel> {
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         const Icon(Icons.chat_bubble_outline, size: 40, color: C.neutral),
                         const SizedBox(height: 10),
-                        Text('Start a chat with ${o.customerName}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                        Text(tr('Start a chat with {name}', {'name': o.customerName}), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                         const SizedBox(height: 4),
-                        const Text('Tap the lightning icon for ready-made replies.', textAlign: TextAlign.center, style: TextStyle(color: C.sub, fontSize: 13)),
+                        Text(tr('Tap the lightning icon for ready-made replies.'), textAlign: TextAlign.center, style: const TextStyle(color: C.sub, fontSize: 13)),
                       ]),
                     ),
                   )
@@ -232,32 +233,32 @@ class _ChatPanelState extends State<ChatPanel> {
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              const Text('Send via', style: TextStyle(fontSize: 11, color: C.sub)),
+              Text(tr('Send via'), style: const TextStyle(fontSize: 11, color: C.sub)),
               const SizedBox(width: 8),
-              _chip('Chat', Icons.forum_outlined, 'chat'),
+              _chip(tr('Chat'), Icons.forum_outlined, 'chat'),
               const SizedBox(width: 6),
               _chip('SMS', Icons.sms_outlined, 'sms'),
               const SizedBox(width: 6),
               _chip('WhatsApp', Icons.chat, 'whatsapp'),
               const Spacer(),
               IconButton(
-                tooltip: "Add the customer's reply",
+                tooltip: tr("Add the customer's reply"),
                 onPressed: logReply,
                 icon: const Icon(Icons.reply, size: 19, color: C.sub),
                 visualDensity: VisualDensity.compact,
               ),
             ]),
             if (channel == 'chat')
-              const Align(
+              Align(
                 alignment: Alignment.centerLeft,
                 child: Padding(
-                  padding: EdgeInsets.only(bottom: 4),
-                  child: Text("Shows on the customer's order page. They get one SMS with the link, then can reply there.", style: TextStyle(fontSize: 10, color: C.neutral)),
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(tr("Shows on the customer's order page. They get one SMS with the link, then can reply there."), style: const TextStyle(fontSize: 10, color: C.neutral)),
                 ),
               ),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              IconButton(tooltip: 'Quick replies', onPressed: quickReplies, icon: const Icon(Icons.bolt, color: C.orange), visualDensity: VisualDensity.compact),
-              IconButton(tooltip: 'Send a photo', onPressed: sending ? null : attach, icon: const Icon(Icons.photo_outlined, color: C.sub), visualDensity: VisualDensity.compact),
+              IconButton(tooltip: tr('Quick replies'), onPressed: quickReplies, icon: const Icon(Icons.bolt, color: C.orange), visualDensity: VisualDensity.compact),
+              IconButton(tooltip: tr('Send a photo'), onPressed: sending ? null : attach, icon: const Icon(Icons.photo_outlined, color: C.sub), visualDensity: VisualDensity.compact),
               Expanded(
                 child: TextField(
                   controller: text,
@@ -265,7 +266,7 @@ class _ChatPanelState extends State<ChatPanel> {
                   maxLines: 4,
                   textInputAction: TextInputAction.newline,
                   decoration: InputDecoration(
-                    hintText: switch (channel) { 'sms' => 'Type an SMS...', 'whatsapp' => 'Type a WhatsApp message...', _ => 'Type a message...' },
+                    hintText: switch (channel) { 'sms' => tr('Type an SMS...'), 'whatsapp' => tr('Type a WhatsApp message...'), _ => tr('Type a message...') },
                     filled: true,
                     fillColor: C.chip,
                     isDense: true,
@@ -322,6 +323,11 @@ class _Bubble extends StatelessWidget {
   final bool showDay;
   const _Bubble(this.m, {required this.showDay});
 
+  static bool _isToday(String iso) {
+    final t = DateTime.tryParse(iso)?.toLocal(), now = DateTime.now();
+    return t != null && t.year == now.year && t.month == now.month && t.day == now.day;
+  }
+
   void _view(BuildContext context) => showDialog(
         context: context,
         builder: (_) => Dialog(
@@ -335,13 +341,13 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = m.mine;
     final failed = m.status == 'failed';
-    final via = switch (m.channel) { 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'chat' => 'Chat', 'call' => 'Call', _ => 'Logged' };
+    final via = switch (m.channel) { 'whatsapp' => 'WhatsApp', 'sms' => 'SMS', 'chat' => tr('Chat'), 'call' => tr('Call'), _ => tr('Logged') };
     final fg = failed ? C.red : (mine ? Colors.white : C.text);
     return Column(children: [
       if (showDay)
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Tag(placedAt(m.at).startsWith('Today') ? 'TODAY' : (timeAgo(m.at).split(',').first).toUpperCase()),
+          child: Tag(_isToday(m.at) ? tr('TODAY') : (timeAgo(m.at).split(',').first).toUpperCase()),
         ),
       Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -373,7 +379,7 @@ class _Bubble extends StatelessWidget {
             ],
             const SizedBox(height: 4),
             Text(
-              '${timeAgo(m.at)} · ${mine ? via : 'Customer ($via)'}${failed ? ' · not sent' : ''}',
+              '${timeAgo(m.at)} · ${mine ? via : tr('Customer ({via})', {'via': via})}${failed ? ' · ${tr('not sent')}' : ''}',
               style: TextStyle(fontSize: 10, color: failed ? C.red : (mine ? Colors.white60 : C.sub)),
             ),
           ]),
@@ -394,7 +400,7 @@ class MessagesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Messages', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
+        appBar: AppBar(title: Text(tr('Messages'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
         body: Loader<(List<ChatThread>, List<OrderSummary>)>(
           load: _load,
           poll: const Duration(seconds: 30),
@@ -409,13 +415,13 @@ class MessagesScreen extends StatelessWidget {
             }
 
             return ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
-              const SectionLabel('Conversations'),
+              SectionLabel(tr('Conversations')),
               if (threads.isEmpty)
-                const AppCard(
+                AppCard(
                   child: Row(children: [
-                    Icon(Icons.chat_bubble_outline, color: C.neutral),
-                    SizedBox(width: 12),
-                    Expanded(child: Text('No conversations yet. Pick an order below to message its customer.', style: TextStyle(color: C.sub, fontSize: 13))),
+                    const Icon(Icons.chat_bubble_outline, color: C.neutral),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(tr('No conversations yet. Pick an order below to message its customer.'), style: const TextStyle(color: C.sub, fontSize: 13))),
                   ]),
                 ),
               for (final t in threads)
@@ -430,12 +436,12 @@ class MessagesScreen extends StatelessWidget {
                           Expanded(child: Text(t.customerName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
                           Text(timeAgo(t.last.at), style: TextStyle(fontSize: 11, color: t.unread > 0 ? C.secondary : C.sub, fontWeight: t.unread > 0 ? FontWeight.w700 : FontWeight.w400)),
                         ]),
-                        Text('Order #${t.shortNumber}', style: mono(11, C.sub)),
+                        Text(tr('Order #{n}', {'n': t.shortNumber}), style: mono(11, C.sub)),
                         const SizedBox(height: 2),
                         Row(children: [
                           Expanded(
                             child: Text(
-                              '${t.last.mine ? 'You: ' : ''}${t.last.isPhotoOnly ? '📷 Photo' : t.last.body}',
+                              '${t.last.mine ? tr('You: ') : ''}${t.last.isPhotoOnly ? '📷 ${tr('Photo')}' : t.last.body}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 13, fontWeight: t.unread > 0 ? FontWeight.w800 : FontWeight.w400),
@@ -446,7 +452,7 @@ class MessagesScreen extends StatelessWidget {
                               margin: const EdgeInsets.only(left: 8),
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(color: C.red, borderRadius: BorderRadius.circular(10)),
-                              child: Text('${t.unread}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                              child: Text(n(t.unread), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
                             ),
                         ]),
                       ]),
@@ -454,7 +460,7 @@ class MessagesScreen extends StatelessWidget {
                   ]),
                 ),
               if (starters.isNotEmpty) ...[
-                const SectionLabel('Start a conversation'),
+                SectionLabel(tr('Start a conversation')),
                 for (final o in starters)
                   AppCard(
                     onTap: () => open(o.id),
@@ -464,7 +470,7 @@ class MessagesScreen extends StatelessWidget {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(o.customerName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('Order #${o.shortNumber} · ${o.label}', style: const TextStyle(fontSize: 12, color: C.sub)),
+                          Text('${tr('Order #{n}', {'n': o.shortNumber})} · ${o.label}', style: const TextStyle(fontSize: 12, color: C.sub)),
                         ]),
                       ),
                       const Icon(Icons.chat_outlined, size: 18, color: C.sub),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -93,9 +94,9 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           toolbarHeight: 64,
-          title: Text('Catalog', style: Txt.title()),
+          title: Text(tr('Catalog'), style: Txt.title()),
           actions: [
-            IconButton(tooltip: 'Categories', onPressed: manageCategories, icon: const Icon(Icons.folder_outlined)),
+            IconButton(tooltip: tr('Categories'), onPressed: manageCategories, icon: const Icon(Icons.folder_outlined)),
             const SizedBox(width: 8),
           ],
         ),
@@ -105,27 +106,27 @@ class _CatalogScreenState extends State<CatalogScreen> {
           backgroundColor: C.brand,
           foregroundColor: C.primary,
           icon: const Icon(Icons.add),
-          label: const Text('Add Product', style: TextStyle(fontWeight: FontWeight.w700)),
+          label: Text(tr('Add Product'), style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
         body: RefreshIndicator(
           onRefresh: refresh,
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), physics: const AlwaysScrollableScrollPhysics(), children: [
-            SearchField('Search products...', onSubmitted: (v) {
+            SearchField(tr('Search products...'), onSubmitted: (v) {
               query = v.trim();
               refresh();
             }),
             const SizedBox(height: 12),
-            FilterChips(['All', ...cats.map((c) => c.name)], cat, (i) {
+            FilterChips([tr('All'), ...cats.map((c) => c.name)], cat, (i) {
               cat = i;
               refresh();
             }),
             const SizedBox(height: 14),
-            SectionLabel('Showing $total items', trailing: Text('● $units UNITS TOTAL', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.secondary))),
+            SectionLabel(tr('Showing {n} items', {'n': total}), trailing: Text('● ${tr('{n} UNITS TOTAL', {'n': units})}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.secondary))),
             if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
             if (error != null) Center(child: Text('$error', style: const TextStyle(color: C.sub))),
-            if (!loading && error == null && items.isEmpty) const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('No products found.', style: TextStyle(color: C.sub)))),
+            if (!loading && error == null && items.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(tr('No products found.'), style: const TextStyle(color: C.sub)))),
             for (final p in items) ProductCard(p, onEdit: () => editProduct(p)),
-            if (more) Center(child: TextButton(onPressed: loadMore, child: const Text('Load more'))),
+            if (more) Center(child: TextButton(onPressed: loadMore, child: Text(tr('Load more')))),
           ]),
         ),
       );
@@ -169,18 +170,18 @@ class ProductCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               if (p.categories.isNotEmpty) Text(p.categories.join(' / '), style: const TextStyle(fontSize: 12, color: C.sub)),
-              if (p.draft) const Padding(padding: EdgeInsets.only(top: 4), child: Pill('Draft', C.neutral, dot: false)),
+              if (p.draft) Padding(padding: const EdgeInsets.only(top: 4), child: Pill(tr('Draft'), C.neutral, dot: false)),
               const SizedBox(height: 4),
               Text(money(p.price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
             ]),
           ),
-          Pill(p.stock <= 0 ? 'Out of stock' : '${p.stock} in stock', p.stock <= 0 ? C.red : low ? C.orange : C.green, dot: false),
+          Pill(p.stock <= 0 ? tr('Out of stock') : tr('{n} in stock', {'n': p.stock}), p.stock <= 0 ? C.red : low ? C.orange : C.green, dot: false),
         ]),
         const SizedBox(height: 10),
         Row(children: [
           GestureDetector(
             onTap: onEdit ?? () => _details(context),
-            child: Text(onEdit != null ? 'Edit →' : 'View Details →', style: const TextStyle(color: C.secondary, fontWeight: FontWeight.w600, fontSize: 12)),
+            child: Text(onEdit != null ? tr('Edit →') : tr('View Details →'), style: const TextStyle(color: C.secondary, fontWeight: FontWeight.w600, fontSize: 12)),
           ),
           const Spacer(),
           SizedBox(
@@ -188,7 +189,7 @@ class ProductCard extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: p.stock <= 0 || p.draft ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => CreateOrderScreen(product: p))),
               icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add to Order', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              label: Text(tr('Add to Order'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               style: OutlinedButton.styleFrom(foregroundColor: C.text, side: const BorderSide(color: C.line)),
             ),
           ),
@@ -207,10 +208,10 @@ class ProductCard extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [ProductThumb(p, size: 72), const SizedBox(width: 14), Expanded(child: Text(p.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)))]),
             const SizedBox(height: 14),
-            KeyValue('Price', money(p.price)),
-            KeyValue('In stock', '${p.stock}'),
+            KeyValue(tr('Price'), money(p.price)),
+            KeyValue(tr('In stock'), n(p.stock)),
             KeyValue('SKU', p.sku),
-            if (p.categories.isNotEmpty) KeyValue('Categories', p.categories.join(', ')),
+            if (p.categories.isNotEmpty) KeyValue(tr('Categories'), p.categories.join(', ')),
             const SizedBox(height: 8),
           ]),
         ),

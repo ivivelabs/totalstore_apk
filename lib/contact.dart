@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'i18n.dart';
 import 'widgets.dart';
 
 /// Opens the phone's dialer with [phone] filled in. Falls back to copying the number when no dialer exists
 /// (browsers on a computer, emulators).
 Future<void> callPhone(BuildContext context, String phone) async {
   final number = phone.replaceAll(RegExp(r'[^\d+]'), '');
-  if (number.isEmpty) return toast(context, 'This customer has no phone number.');
+  if (number.isEmpty) return toast(context, tr('This customer has no phone number.'));
   final ok = await launchUrl(Uri(scheme: 'tel', path: number)).catchError((_) => false);
   if (!ok && context.mounted) {
     Clipboard.setData(ClipboardData(text: number));
-    toast(context, 'Cannot place calls on this device. Number $number copied.');
+    toast(context, tr('Cannot place calls on this device. Number {number} copied.', {'number': number}));
   }
 }
 
@@ -27,6 +28,6 @@ String whatsappNumber(String phone) {
 Future<bool> openWhatsApp(BuildContext context, String phone, {String text = ''}) async {
   final uri = Uri.https('wa.me', '/${whatsappNumber(phone)}', text.isEmpty ? null : {'text': text});
   final ok = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
-  if (!ok && context.mounted) toast(context, 'Could not open WhatsApp.');
+  if (!ok && context.mounted) toast(context, tr('Could not open WhatsApp.'));
   return ok;
 }

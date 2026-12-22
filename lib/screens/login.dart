@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -38,35 +39,47 @@ class _LoginScreenState extends State<LoginScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 400),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: const Padding(
-                      padding: EdgeInsets.only(bottom: 20),
-                      child: BrandMark(size: 56),
-                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const BrandMark(size: 56),
+                      const Spacer(),
+                      // Switch to the other language; shows that language's own name.
+                      OutlinedButton.icon(
+                        onPressed: () => lang.set(lang.isBangla ? 'en' : 'bn'),
+                        icon: const Icon(Icons.translate, size: 16),
+                        label: Text(lang.isBangla ? 'English' : 'বাংলা', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: C.text,
+                          side: const BorderSide(color: C.line),
+                          backgroundColor: Colors.white,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ]),
                   ),
-                  const Text('KenaBecha Seller', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                  Text(tr('KenaBecha Seller'), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
-                  const Text('Sign in with your KenaBecha account', style: TextStyle(color: C.sub)),
+                  Text(tr('Sign in with your KenaBecha account'), style: const TextStyle(color: C.sub)),
                   const SizedBox(height: 24),
                   TextField(
                     controller: email,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
-                    decoration: _dec('Email'),
+                    decoration: _dec(tr('Email')),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: pass,
                     obscureText: hide,
                     onSubmitted: (_) => submit(),
-                    decoration: _dec('Password').copyWith(
+                    decoration: _dec(tr('Password')).copyWith(
                       suffixIcon: IconButton(icon: Icon(hide ? Icons.visibility_off : Icons.visibility, size: 20), onPressed: () => setState(() => hide = !hide)),
                     ),
                   ),
                   if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: const TextStyle(color: C.red))),
                   const SizedBox(height: 20),
-                  PrimaryButton(busy ? 'Signing in...' : 'Sign in', onPressed: busy ? null : submit),
+                  PrimaryButton(busy ? tr('Signing in...') : tr('Sign in'), onPressed: busy ? null : submit),
                 ]),
               ),
             ),
@@ -88,11 +101,11 @@ class StorePickerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
-          title: const Text('Choose a store'),
-          actions: [TextButton(onPressed: api.logout, child: const Text('Log out'))],
+          title: Text(tr('Choose a store')),
+          actions: [TextButton(onPressed: api.logout, child: Text(tr('Log out')))],
         ),
         body: api.stores.isEmpty
-            ? const Center(child: Text('No stores are linked to this account.', style: TextStyle(color: C.sub)))
+            ? Center(child: Text(tr('No stores are linked to this account.'), style: const TextStyle(color: C.sub)))
             : ListView(padding: const EdgeInsets.all(16), children: [
                 for (final s in api.stores)
                   AppCard(
@@ -101,7 +114,7 @@ class StorePickerScreen extends StatelessWidget {
                       Avatar(s.name.substring(0, 1), size: 40),
                       const SizedBox(width: 12),
                       Expanded(child: Text(s.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-                      if (s.isOwner) const Tag('Owner'),
+                      if (s.isOwner) Tag(tr('Owner')),
                       const Icon(Icons.chevron_right, color: C.sub),
                     ]),
                   ),

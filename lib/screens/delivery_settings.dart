@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../api.dart';
+import '../i18n.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -81,10 +82,10 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
       final label = z.label.text.trim();
       if (label.isEmpty) continue;
       final fee = double.tryParse(z.fee.text.trim());
-      if (fee == null || fee < 0) return toast(context, 'Enter a delivery fee for "$label"');
+      if (fee == null || fee < 0) return toast(context, tr('Enter a delivery fee for "{zone}"', {'zone': label}));
       list.add((label: label, fee: fee));
     }
-    if (list.isEmpty) return toast(context, 'Add at least one delivery zone');
+    if (list.isEmpty) return toast(context, tr('Add at least one delivery zone'));
     final threshold = freeOver.text.trim().isEmpty ? null : double.tryParse(freeOver.text.trim());
 
     setState(() => saving = true);
@@ -95,7 +96,7 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
         _apply(d);
         saving = false;
       });
-      toast(context, 'Delivery settings saved');
+      toast(context, tr('Delivery settings saved'));
     } catch (e) {
       if (!mounted) return;
       setState(() => saving = false);
@@ -110,7 +111,7 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
     final connected = d?.couriers.where((c) => c.connected).toList() ?? [];
     return Scaffold(
       backgroundColor: C.bg,
-      appBar: AppBar(title: const Text('Delivery Settings', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+      appBar: AppBar(title: Text(tr('Delivery Settings'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
       body: d == null
           ? Center(
               child: error == null
@@ -118,15 +119,15 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
                   : Column(mainAxisSize: MainAxisSize.min, children: [
                       Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
                       const SizedBox(height: 8),
-                      OutlinedButton(onPressed: _load, child: const Text('Retry')),
+                      OutlinedButton(onPressed: _load, child: Text(tr('Retry'))),
                     ]),
             )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
                 if (!edit)
-                  const AppCard(child: Text('Only the store owner can change these settings.', style: TextStyle(color: C.sub))),
-                SectionLabel('Delivery zones', trailing: edit ? TextButton.icon(onPressed: () => setState(() => zones.add(_Zone())), icon: const Icon(Icons.add, size: 16), label: const Text('Add zone')) : null),
+                  AppCard(child: Text(tr('Only the store owner can change these settings.'), style: const TextStyle(color: C.sub))),
+                SectionLabel(tr('Delivery zones'), trailing: edit ? TextButton.icon(onPressed: () => setState(() => zones.add(_Zone())), icon: const Icon(Icons.add, size: 16), label: Text(tr('Add zone'))) : null),
                 AppCard(
                   child: Column(children: [
                     for (final (i, z) in zones.indexed) ...[
@@ -134,7 +135,7 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
                       Row(children: [
                         Expanded(
                           flex: 3,
-                          child: TextField(controller: z.label, enabled: edit, decoration: const InputDecoration(labelText: 'Zone', isDense: true)),
+                          child: TextField(controller: z.label, enabled: edit, decoration: InputDecoration(labelText: tr('Zone'), isDense: true)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -144,12 +145,12 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
                             enabled: edit,
                             keyboardType: const TextInputType.numberWithOptions(decimal: true),
                             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                            decoration: const InputDecoration(labelText: 'Fee', prefixText: '৳ ', isDense: true),
+                            decoration: InputDecoration(labelText: tr('Fee'), prefixText: '৳ ', isDense: true),
                           ),
                         ),
                         if (edit && zones.length > 1)
                           IconButton(
-                            tooltip: 'Remove zone',
+                            tooltip: tr('Remove zone'),
                             icon: const Icon(Icons.delete_outline, color: C.red),
                             onPressed: () => setState(() => zones.removeAt(i).dispose()),
                           ),
@@ -157,17 +158,17 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
                     ],
                   ]),
                 ),
-                const SectionLabel('Free delivery'),
+                SectionLabel(tr('Free delivery')),
                 AppCard(
                   child: TextField(
                     controller: freeOver,
                     enabled: edit,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                    decoration: const InputDecoration(labelText: 'Free delivery on orders over', prefixText: '৳ ', helperText: 'Leave empty for no free delivery', isDense: true),
+                    decoration: InputDecoration(labelText: tr('Free delivery on orders over'), prefixText: '৳ ', helperText: tr('Leave empty for no free delivery'), isDense: true),
                   ),
                 ),
-                const SectionLabel('Couriers'),
+                SectionLabel(tr('Couriers')),
                 AppCard(
                   padding: EdgeInsets.zero,
                   child: Column(children: [
@@ -176,17 +177,17 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
                         dense: true,
                         leading: Icon(Icons.local_shipping_outlined, color: c.connected ? C.text : C.neutral),
                         title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        trailing: c.connected ? const Pill('Connected', C.green) : const Pill('Not connected', C.neutral),
+                        trailing: c.connected ? Pill(tr('Connected'), C.green) : Pill(tr('Not connected'), C.neutral),
                       ),
                     const Divider(height: 1, color: C.line),
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(16, 10, 16, 12),
-                      child: Text('Connect a courier on the website under Settings → Shipping.', style: TextStyle(fontSize: 12, color: C.sub)),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      child: Text(tr('Connect a courier on the website under Settings → Shipping.'), style: const TextStyle(fontSize: 12, color: C.sub)),
                     ),
                   ]),
                 ),
                 if (connected.isNotEmpty) ...[
-                  const SectionLabel('Preferred courier'),
+                  SectionLabel(tr('Preferred courier')),
                   AppCard(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -198,10 +199,10 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
                         contentPadding: EdgeInsets.zero,
                         value: autoBook,
                         onChanged: edit ? (v) => setState(() => autoBook = v) : null,
-                        title: const Text('Book confirmed orders automatically', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                        subtitle: const Text(
-                          'Confirming an order sends it to the preferred courier. If booking fails, the reason is noted on the order. Unpaid online and bank-transfer orders are skipped.',
-                          style: TextStyle(fontSize: 12),
+                        title: Text(tr('Book confirmed orders automatically'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                        subtitle: Text(
+                          tr('Confirming an order sends it to the preferred courier. If booking fails, the reason is noted on the order. Unpaid online and bank-transfer orders are skipped.'),
+                          style: const TextStyle(fontSize: 12),
                         ),
                       ),
                     ]),
@@ -212,7 +213,7 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
       bottomNavigationBar: d == null || !edit
           ? null
           : BottomAction(children: [
-              PrimaryButton(saving ? 'Saving…' : 'Save', icon: Icons.check, onPressed: saving ? null : _save),
+              PrimaryButton(saving ? tr('Saving…') : tr('Save'), icon: Icons.check, onPressed: saving ? null : _save),
             ]),
     );
   }
