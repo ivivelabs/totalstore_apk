@@ -66,15 +66,18 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   Future<void> addPhotos(ImageSource source) async {
-    final picker = ImagePicker();
-    final files = source == ImageSource.camera
-        ? [await picker.pickImage(source: source, maxWidth: 1600, imageQuality: 82)].whereType<XFile>().toList()
-        : await picker.pickMultiImage(maxWidth: 1600, imageQuality: 82, limit: maxPhotos - photoCount);
-    for (final f in files.take(maxPhotos - photoCount)) {
-      photos.add((await f.readAsBytes(), f.name.isEmpty ? 'photo.jpg' : f.name));
+    final added = await tryPick(context, () async {
+      final picker = ImagePicker();
+      final files = source == ImageSource.camera
+          ? [await picker.pickImage(source: source, maxWidth: 1600, imageQuality: 82)].whereType<XFile>().toList()
+          : await picker.pickMultiImage(maxWidth: 1600, imageQuality: 82, limit: maxPhotos - photoCount);
+      return [for (final f in files.take(maxPhotos - photoCount)) (await f.readAsBytes(), f.name.isEmpty ? 'photo.jpg' : f.name)];
+    });
+    if (added == null || added.isEmpty || !mounted) return;
+    setState(() {
+      photos.addAll(added);
       photosChanged = true;
-    }
-    if (mounted) setState(() {});
+    });
   }
 
   void pickSource() => showModalBottomSheet(

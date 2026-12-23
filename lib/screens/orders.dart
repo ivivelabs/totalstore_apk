@@ -45,10 +45,21 @@ class _OrdersScreenState extends State<OrdersScreen> {
     if (f == null) return;
     ordersFilter.value = null;
     filter = f;
+    restart();
+  }
+
+  /// Counts the list requests, so a slow answer to an older search or filter is dropped.
+  int asked = 0;
+
+  /// The search or filter changed: the old rows don't belong to it.
+  void restart() {
+    items.clear();
+    more = false;
     refresh();
   }
 
   Future<void> refresh() async {
+    final ask = ++asked;
     setState(() {
       loading = items.isEmpty;
       error = null;
@@ -56,7 +67,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     try {
       final r = await Future.wait([api.orders(status: values[filter], search: query), api.stats()]);
       final o = r[0] as Paged<OrderSummary>;
-      if (!mounted) return;
+      if (!mounted || ask != asked) return;
       setState(() {
         items
           ..clear()
@@ -67,15 +78,16 @@ class _OrdersScreenState extends State<OrdersScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() => (error = e, loading = false));
+      if (mounted && ask == asked) setState(() => (error = e, loading = false));
     }
   }
 
   Future<void> loadMore() async {
+    final ask = asked;
     setState(() => loadingMore = true);
     try {
       final o = await api.orders(status: values[filter], search: query, page: page + 1);
-      if (!mounted) return;
+      if (!mounted || ask != asked) return;
       setState(() {
         items.addAll(o.items);
         more = o.more;
@@ -122,12 +134,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
             const SizedBox(height: 14),
             SearchField(tr('Search order or customer...'), onSubmitted: (v) {
               query = v.trim();
-              refresh();
+              restart();
             }),
             const SizedBox(height: 12),
             FilterChips(filters.map(tr).toList(), filter, (i) {
               filter = i;
-              refresh();
+              restart();
             }, dots: {1: Woo.pending.color, 2: Woo.processing.color, 3: Woo.onHold.color}),
             const SizedBox(height: 14),
             SectionLabel(tr('All orders'), trailing: Text(tr('{n} shown', {'n': '${n(items.length)}${more ? '+' : ''}'}), style: const TextStyle(fontSize: 11, color: C.sub))),

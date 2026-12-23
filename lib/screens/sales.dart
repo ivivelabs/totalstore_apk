@@ -23,7 +23,7 @@ class SalesScreen extends StatelessWidget {
           leading: TextButton.icon(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.chevron_left), label: Text(tr('More'))),
           leadingWidth: 90,
           title: Text(tr('Sales & Performance'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-          actions: [Padding(padding: const EdgeInsets.only(right: 12), child: Center(child: Tag(tr('Today ▾'))))],
+          actions: [Padding(padding: const EdgeInsets.only(right: 12), child: Center(child: Tag(tr('Today'))))],
         ),
         body: Loader<Stats>(
           load: api.stats,
@@ -89,7 +89,7 @@ class SalesScreen extends StatelessWidget {
                         const Spacer(),
                         Text(tr('{n} orders', {'n': s.pipeline[st.$1]?.orders ?? 0}), style: const TextStyle(fontSize: 11, color: C.sub)),
                         const SizedBox(width: 12),
-                        SizedBox(width: 80, child: Text(money(s.pipeline[st.$1]?.amount ?? 0), textAlign: TextAlign.right, style: mono(12, null, FontWeight.w600))),
+                        SizedBox(width: 80, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight, child: Text(money(s.pipeline[st.$1]?.amount ?? 0), style: mono(12, null, FontWeight.w600)))),
                       ]),
                     ),
                 ]),
@@ -116,8 +116,6 @@ class SalesScreen extends StatelessWidget {
                   ]),
                 ]),
               ),
-              GhostButton(tr("Download Today's Manifest (PDF)"), icon: Icons.description_outlined, onPressed: () => soon(context, tr('The manifest export'))),
-              Padding(padding: const EdgeInsets.only(top: 6), child: Center(child: Text(tr('Includes batch invoices, tracking IDs & barcodes'), style: const TextStyle(fontSize: 10, color: C.sub)))),
             ]);
           },
         ),

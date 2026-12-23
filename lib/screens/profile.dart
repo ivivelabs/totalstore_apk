@@ -36,10 +36,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    final f = await ImagePicker().pickImage(source: source, maxWidth: 800, maxHeight: 800, imageQuality: 85);
-    if (f == null) return;
-    final bytes = await f.readAsBytes();
-    await _run(() => api.uploadAvatar(bytes, f.name.isEmpty ? 'photo.jpg' : f.name), tr('Photo updated'));
+    final photo = await tryPick(context, () async {
+      final f = await ImagePicker().pickImage(source: source, maxWidth: 800, maxHeight: 800, imageQuality: 85);
+      return f == null ? null : (await f.readAsBytes(), f.name);
+    });
+    if (photo == null || !mounted) return;
+    final (bytes, name) = photo;
+    await _run(() => api.uploadAvatar(bytes, name.isEmpty ? 'photo.jpg' : name), tr('Photo updated'));
   }
 
   void _photoOptions() => showModalBottomSheet(
@@ -150,9 +153,93 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ]),
             ),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: busy ? null : () => showDialog(context: context, builder: (_) => const _DeleteAccountDialog()),
+              style: TextButton.styleFrom(foregroundColor: C.red),
+              child: Text(tr('Delete account')),
+            ),
           ]);
         },
       ),
     );
   }
+}
+
+/// Says what is erased and asks for the password. Google Play and Apple require deleting an account in the app.
+class _DeleteAccountDialog extends StatefulWidget {
+  const _DeleteAccountDialog();
+
+  @override
+  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+}
+
+class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+  final password = TextEditingController();
+  final owned = [for (final s in api.stores) if (s.isOwner) s.name];
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    if (busy) return;
+    if (password.text.isEmpty) return setState(() => error = tr('Enter your password'));
+    final messenger = ScaffoldMessenger.of(context); // this dialog closes once the account is signed out
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final date = await api.deleteAccount(password.text);
+      messenger.showSnackBar(SnackBar(
+        duration: const Duration(seconds: 12),
+        content: Text(tr('Your account is closed. Everything is erased on {date}. To undo it, write to info@kenabecha.store.', {'date': date})),
+      ));
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: !busy,
+        child: AlertDialog(
+          scrollable: true,
+          title: Text(tr('Delete your account?')),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (owned.isNotEmpty) ...[
+              Text(tr('These stores close now, for your team too: {stores}', {'stores': owned.join(', ')}), style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Text(tr('After 30 days your account and all their products, orders, customers and photos are erased for good.')),
+            ] else
+              Text(tr('You lose access now. After 30 days your account is erased for good. The stores you work in stay open.')),
+            const SizedBox(height: 16),
+            TextField(
+              controller: password,
+              enabled: !busy,
+              obscureText: true,
+              onSubmitted: (_) => _delete(),
+              decoration: InputDecoration(labelText: tr('Password'), errorText: error, errorMaxLines: 3),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: Text(tr('Cancel'))),
+            TextButton(
+              onPressed: busy ? null : _delete,
+              style: TextButton.styleFrom(foregroundColor: C.red),
+              child: Text(busy ? tr('Deleting...') : tr('Delete account')),
+            ),
+          ],
+        ),
+      );
 }

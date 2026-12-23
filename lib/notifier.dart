@@ -15,8 +15,8 @@ final navigatorKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// New-order alerts. While the app is running it polls the API for orders newer than the last one
-/// it has seen and raises a system notification (Android) plus an in-app banner.
-/// Alerts while the app is fully closed need server push (Firebase), which is not set up.
+/// it has seen and raises a system notification plus an in-app banner.
+/// Alerts while the app is fully closed come from server push ([push]).
 class Notifier extends ChangeNotifier {
   static const _interval = Duration(seconds: 20);
   final _plugin = FlutterLocalNotificationsPlugin();
@@ -24,6 +24,9 @@ class Notifier extends ChangeNotifier {
   Timer? _timer;
   int? _lastSeen;
   int? _storeId;
+
+  /// Goes up on every start and stop, so work still waiting on the network for an earlier store gives up.
+  int _run = 0;
 
   /// Orders that arrived since the merchant last looked (drives the bell badge).
   int unseen = 0;
@@ -40,7 +43,11 @@ class Notifier extends ChangeNotifier {
     if (_ready || kIsWeb) return;
     try {
       await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_notification')),
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@drawable/ic_notification'),
+          iOS: DarwinInitializationSettings(),
+          macOS: DarwinInitializationSettings(),
+        ),
         onDidReceiveNotificationResponse: (r) => _openPayload(r.payload),
       );
       // The app was closed and opened by tapping one of our notifications: go to that order.
@@ -67,19 +74,26 @@ class Notifier extends ChangeNotifier {
     stop();
     final store = api.store;
     if (!api.loggedIn || store == null) return;
+    final run = _run;
     _storeId = store.id;
     await init();
     await push.init();
     await push.register();
+    int? seen;
     try {
       final p = await SharedPreferences.getInstance();
-      _lastSeen = p.getInt('lastOrder_${store.id}');
+      seen = p.getInt('lastOrder_${store.id}');
     } catch (_) {}
+    if (run != _run) return;
+    _lastSeen = seen;
     // With push working, the server (and the system tray) announce orders that arrived while we were away.
     await _check(alert: !push.active);
     await refreshUnread();
     await refreshToConfirm();
+    if (run != _run) return;
     _timer = Timer.periodic(_interval, (_) async {
+      // In the background the server's push announces orders; don't spend the phone's battery and data on it.
+      if (push.active && WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) return;
       if (!push.active) await push.register(); // retry if the server was unreachable earlier
       await _check(alert: !push.active);
       await refreshUnread(alert: true);
@@ -88,6 +102,7 @@ class Notifier extends ChangeNotifier {
   }
 
   void stop() {
+    _run++;
     _timer?.cancel();
     _timer = null;
     _lastSeen = null;
@@ -95,13 +110,16 @@ class Notifier extends ChangeNotifier {
     unreadChat = 0;
     toConfirm = 0;
     _lastChatId = -1;
+    notifyListeners();
   }
 
   /// Re-counts orders waiting for confirmation (one tiny request: the list's total).
   Future<void> refreshToConfirm() async {
     if (!api.loggedIn || api.store == null) return;
+    final run = _run;
     try {
       final total = (await api.orders(status: 'pending', perPage: 1)).meta['total'];
+      if (run != _run) return;
       final n = total is int ? total : int.tryParse('$total') ?? 0;
       if (n != toConfirm) {
         toConfirm = n;
@@ -132,9 +150,11 @@ class Notifier extends ChangeNotifier {
   /// Re-reads how many customer messages are unread. With [alert], a message newer than any seen before is announced
   /// (banner + system notification). The first read after sign-in only records where we are.
   Future<void> refreshUnread({bool alert = false}) async {
-    if (!api.loggedIn) return;
+    if (!api.loggedIn || api.store == null) return;
+    final run = _run;
     try {
       final u = await api.chatUnread();
+      if (run != _run) return;
       final isNew = _lastChatId >= 0 && u.latestId > _lastChatId;
       if (u.latestId > _lastChatId) _lastChatId = u.latestId;
       if (u.count != unreadChat) {
@@ -174,15 +194,18 @@ class Notifier extends ChangeNotifier {
 
   Future<void> _check({bool alert = true}) async {
     if (!api.loggedIn || api.store?.id != _storeId) return;
+    final run = _run;
     try {
       final last = _lastSeen;
       if (last == null) {
         // First run for this store: remember where we are, don't alert for old orders.
         final latest = (await api.orders(perPage: 1)).items;
+        if (run != _run) return;
         await _remember(latest.isEmpty ? 0 : latest.first.id);
         return;
       }
       final all = (await api.orders(sinceId: last, perPage: 20)).items; // newest first
+      if (run != _run) return;
       if (all.isEmpty) return;
       await _remember(all.first.id);
       final fresh = all.where((o) => o.woo == Woo.pending).toList();
@@ -237,6 +260,7 @@ final notifier = Notifier();
 /// Opens the order (or its chat) a notification is about. Switches to the right store first when the
 /// alert is for another store this person works in, and waits until the app's screens are ready.
 Future<void> openOrderFromNotification(int orderId, {bool chat = false, int? tenantId}) async {
+  if (!api.loggedIn) return;
   if (tenantId != null && api.store?.id != tenantId) {
     final target = api.stores.where((s) => s.id == tenantId).firstOrNull;
     if (target == null) return; // signed out of that store since

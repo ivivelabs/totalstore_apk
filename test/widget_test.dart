@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:total_store/i18n.dart';
 import 'package:total_store/main.dart';
 import 'package:total_store/models.dart';
 import 'package:total_store/screens/chat_templates.dart';
@@ -9,6 +11,8 @@ import 'package:total_store/screens/chat_templates.dart';
 Map fx(String n) => jsonDecode(File('test/fixtures/$n.json').readAsStringSync());
 
 void main() {
+  setUp(() => lang.code = 'en'); // the app starts in Bangla
+
   test('models parse real API responses', () {
     expect(Stats(fx('stats')['data']).total, greaterThan(0));
 
@@ -72,9 +76,20 @@ void main() {
   });
 
   testWidgets('shows login when signed out', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'language': 'en'});
     await tester.pumpWidget(const MerchantApp());
     await tester.pumpAndSettle();
     expect(find.text('KenaBecha Seller'), findsOneWidget);
+  });
+
+  testWidgets('the language button on the login screen changes its text at once', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MerchantApp());
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'a@b.c');
+    await tester.tap(find.text('বাংলা'));
+    await tester.pumpAndSettle();
+    expect(find.text('English'), findsOneWidget);
+    expect(find.text('a@b.c'), findsOneWidget); // what was typed stays
   });
 }

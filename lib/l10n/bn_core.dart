@@ -1,12 +1,13 @@
 /// Bangla for the app's core screens (see lib/i18n.dart).
 const Map<String, String> bnCore = {
   // Server / network errors (api.dart)
-  'Upload took too long. Try a smaller photo.': 'আপলোডে অনেক সময় লাগছে। ছোট ছবি দিয়ে চেষ্টা করুন।',
   'Cannot reach the server. Check your connection.': 'সার্ভারে কানেক্ট হচ্ছে না। ইন্টারনেট কানেকশন চেক করুন।',
   'Could not upload the photo ({code})': 'ছবি আপলোড করা যায়নি ({code})',
   'The server took too long to respond.': 'সার্ভার থেকে উত্তর আসতে দেরি হচ্ছে।',
   'Session expired. Please sign in again.': 'সেশন শেষ হয়ে গেছে। আবার লগ ইন করুন।',
   'Request failed ({code})': 'কাজটি হয়নি ({code})',
+  'Could not get the photo. Check that the app may use the camera and photos.': 'ছবিটি নেওয়া যায়নি। অ্যাপকে ক্যামেরা ও ছবি ব্যবহারের অনুমতি দেওয়া আছে কি না দেখুন।',
+  'Could not open {link}': '{link} খোলা যায়নি',
   'Upload failed': 'আপলোড হয়নি',
   'Upload took too long. Try fewer or smaller photos.': 'আপলোডে অনেক সময় লাগছে। কম বা ছোট ছবি দিয়ে চেষ্টা করুন।',
   'Could not save product ({code})': 'পণ্য সেভ করা যায়নি ({code})',
@@ -94,8 +95,6 @@ const Map<String, String> bnCore = {
   '{method} payment not received': '{method} পেমেন্ট পাওয়া যায়নি',
 
   // Shared widgets (widgets.dart)
-  '{what} isn\'t connected to the backend yet.': '{what} এখনো চালু হয়নি।',
-  'This': 'এটি',
   'Retry': 'আবার চেষ্টা করুন',
   '{label} copied': '{label} কপি করা হয়েছে',
   'Switch store': 'স্টোর বদলান',

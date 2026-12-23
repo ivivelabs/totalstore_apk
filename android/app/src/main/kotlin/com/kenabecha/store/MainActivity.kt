@@ -1,4 +1,4 @@
-package com.ivivelabs.totalshop
+package com.kenabecha.store
 
 import io.flutter.embedding.android.FlutterActivity
 

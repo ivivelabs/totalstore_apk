@@ -198,8 +198,7 @@ class SmallButton extends StatelessWidget {
 class SearchField extends StatelessWidget {
   final String hint;
   final ValueChanged<String>? onChanged, onSubmitted;
-  final bool scan;
-  const SearchField(this.hint, {super.key, this.onChanged, this.onSubmitted, this.scan = true});
+  const SearchField(this.hint, {super.key, this.onChanged, this.onSubmitted});
   @override
   Widget build(BuildContext context) => TextField(
         onChanged: onChanged,
@@ -209,7 +208,6 @@ class SearchField extends StatelessWidget {
           hintText: hint,
           hintStyle: const TextStyle(fontSize: 14, color: C.neutral),
           prefixIcon: const Icon(Icons.search, size: 20),
-          suffixIcon: scan ? const Icon(Icons.qr_code_scanner, size: 20) : null,
           filled: true,
           fillColor: Colors.white,
           isDense: true,
@@ -355,7 +353,15 @@ class _Dash extends CustomPainter {
 void toast(BuildContext c, String msg) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
 
-void soon(BuildContext c, [String? what]) => toast(c, tr('{what} isn\'t connected to the backend yet.', {'what': tr(what ?? 'This')}));
+/// Runs a photo picker; a refused permission or an unreadable photo shows a message instead of doing nothing.
+Future<T?> tryPick<T>(BuildContext c, Future<T?> Function() pick) async {
+  try {
+    return await pick();
+  } catch (_) {
+    if (c.mounted) toast(c, tr('Could not get the photo. Check that the app may use the camera and photos.'));
+    return null;
+  }
+}
 
 /// Loads data from the API, shows spinner/error states, supports pull-to-refresh
 /// and optional background polling so the screen stays in sync with the web app.

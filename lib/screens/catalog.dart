@@ -20,7 +20,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   int cat = 0; // 0 = all, otherwise index+1 into cats
   String query = '';
   int page = 1, units = 0, total = 0;
-  bool more = false, loading = true;
+  bool more = false, loading = true, loadingMore = false;
   Object? error;
 
   @override
@@ -35,6 +35,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
   Future<void> manageCategories() async {
     final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const CategoriesScreen()));
     if (changed == true) {
+      cat = 0; // the category list is about to change under it
       loadCategories();
       refresh();
     }
@@ -52,14 +53,25 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
   }
 
+  /// Counts the list requests, so a slow answer to an older search or filter is dropped.
+  int asked = 0;
+
+  /// The search or filter changed: the old rows don't belong to it.
+  void restart() {
+    items.clear();
+    more = false;
+    refresh();
+  }
+
   Future<void> refresh() async {
+    final ask = ++asked;
     setState(() {
       loading = items.isEmpty;
       error = null;
     });
     try {
       final r = await api.products(search: query, category: cat == 0 ? null : cats[cat - 1].id, all: true);
-      if (!mounted) return;
+      if (!mounted || ask != asked) return;
       setState(() {
         items
           ..clear()
@@ -71,18 +83,26 @@ class _CatalogScreenState extends State<CatalogScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() => (error = e, loading = false));
+      if (mounted && ask == asked) setState(() => (error = e, loading = false));
     }
   }
 
   Future<void> loadMore() async {
-    final r = await api.products(search: query, page: page + 1, category: cat == 0 ? null : cats[cat - 1].id, all: true);
-    if (!mounted) return;
-    setState(() {
-      items.addAll(r.items);
-      more = r.more;
-      page++;
-    });
+    final ask = asked;
+    setState(() => loadingMore = true);
+    try {
+      final r = await api.products(search: query, page: page + 1, category: cat == 0 ? null : cats[cat - 1].id, all: true);
+      if (!mounted || ask != asked) return;
+      setState(() {
+        items.addAll(r.items);
+        more = r.more;
+        page++;
+      });
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    } finally {
+      if (mounted) setState(() => loadingMore = false);
+    }
   }
 
   Future<void> addProduct() async {
@@ -113,20 +133,26 @@ class _CatalogScreenState extends State<CatalogScreen> {
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), physics: const AlwaysScrollableScrollPhysics(), children: [
             SearchField(tr('Search products...'), onSubmitted: (v) {
               query = v.trim();
-              refresh();
+              restart();
             }),
             const SizedBox(height: 12),
             FilterChips([tr('All'), ...cats.map((c) => c.name)], cat, (i) {
               cat = i;
-              refresh();
+              restart();
             }),
             const SizedBox(height: 14),
             SectionLabel(tr('Showing {n} items', {'n': total}), trailing: Text('● ${tr('{n} UNITS TOTAL', {'n': units})}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: C.secondary))),
             if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-            if (error != null) Center(child: Text('$error', style: const TextStyle(color: C.sub))),
+            if (error != null)
+              Center(
+                child: Column(children: [
+                  Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
+                  OutlinedButton(onPressed: refresh, child: Text(tr('Retry'))),
+                ]),
+              ),
             if (!loading && error == null && items.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(tr('No products found.'), style: const TextStyle(color: C.sub)))),
             for (final p in items) ProductCard(p, onEdit: () => editProduct(p)),
-            if (more) Center(child: TextButton(onPressed: loadMore, child: Text(tr('Load more')))),
+            if (more) Center(child: loadingMore ? const CircularProgressIndicator() : TextButton(onPressed: loadMore, child: Text(tr('Load more')))),
           ]),
         ),
       );
@@ -145,7 +171,7 @@ class ProductThumb extends StatelessWidget {
           color: C.chip,
           alignment: Alignment.center,
           child: p.imageUrl == null
-              ? Text(p.title.substring(0, p.title.length.clamp(0, 2)).toUpperCase(), style: mono(size * .25, C.sub, FontWeight.w700))
+              ? Text('${p.title.characters.take(2)}'.toUpperCase(), style: mono(size * .25, C.sub, FontWeight.w700))
               : Image.network(p.imageUrl!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, _, _) => const Icon(Icons.image_not_supported_outlined, color: C.neutral)),
         ),
       );

@@ -53,11 +53,8 @@ const Map<String, String> bnMore = {
   'Wants to cancel': 'ক্যানসেল করতে চান',
 
   // More
-  'Help': 'সাহায্য',
   'More': 'আরও',
-  'Accepting Orders': 'অর্ডার নেওয়া হচ্ছে',
   'Switch store ({n})': 'স্টোর বদলান ({n})',
-  'MERCHANT LEVEL': 'মার্চেন্ট লেভেল',
   'FULFILLMENT RATE': 'ডেলিভারি রেট',
   'Business': 'ব্যবসা',
   'Customers': 'কাস্টমার',
@@ -65,25 +62,16 @@ const Map<String, String> bnMore = {
   'Sales & Analytics': 'বিক্রি ও রিপোর্ট',
   '{amount} today': 'আজ {amount}',
   'Store & fulfillment': 'স্টোর ও ডেলিভারি',
-  'Store Profile & Hours': 'স্টোর প্রোফাইল ও সময়',
-  'Not set': 'সেট করা নেই',
-  'Store profile': 'স্টোর প্রোফাইল',
   'Delivery Settings': 'ডেলিভারি সেটিংস',
   'Zones, fees & couriers': 'জোন, চার্জ ও কুরিয়ার',
   'Payment Methods': 'পেমেন্ট মাধ্যম',
   'Cash, bKash, cards, bank transfer': 'ক্যাশ, bKash, কার্ড, ব্যাংক ট্রান্সফার',
-  'Inventory & Warehouses': 'স্টক ও গোডাউন',
-  'Catalog stock': 'পণ্যের স্টক',
-  'Warehouses': 'গোডাউন',
   'Preferences & app': 'অ্যাপ সেটিংস',
   'Language': 'ভাষা',
-  'Push Notifications': 'পুশ নোটিফিকেশন',
-  'Orders, Messages': 'অর্ডার, মেসেজ',
-  'Push notifications': 'পুশ নোটিফিকেশন',
   'My Profile': 'আমার প্রোফাইল',
   'Photo and name': 'ছবি ও নাম',
+  'Privacy Policy': 'প্রাইভেসি পলিসি',
   'Help & Support': 'সাহায্য ও সাপোর্ট',
-  'Support': 'সাপোর্ট',
 
   // Profile
   'Photo updated': 'ছবি আপডেট হয়েছে',
@@ -103,7 +91,7 @@ const Map<String, String> bnMore = {
 
   // Sales
   'Sales & Performance': 'বিক্রি ও পারফরম্যান্স',
-  'Today ▾': 'আজ ▾',
+  'Today': 'আজ',
   '● LIVE PERFORMANCE': '● লাইভ পারফরম্যান্স',
   'Updated just now': 'এইমাত্র আপডেট হয়েছে',
   'TOTAL SALES': 'মোট বিক্রি',
@@ -127,12 +115,11 @@ const Map<String, String> bnMore = {
   'Method share by processed revenue': 'প্রসেস হওয়া বিক্রিতে কোন মাধ্যমে কত',
   'Cash on Delivery': 'ক্যাশ অন ডেলিভারি',
   'Pre-paid / Digital': 'আগে পেমেন্ট / অনলাইন',
-  "Download Today's Manifest (PDF)": 'আজকের পার্সেল লিস্ট ডাউনলোড করুন (PDF)',
-  'The manifest export': 'পার্সেল লিস্ট ডাউনলোড',
-  'Includes batch invoices, tracking IDs & barcodes': 'ইনভয়েস, ট্র্যাকিং ID ও বারকোড সহ',
 
   // Delivery settings
   'Enter a delivery fee for "{zone}"': '"{zone}" এর ডেলিভারি চার্জ লিখুন',
+  'Enter a name for every delivery zone': 'প্রতিটি ডেলিভারি জোনের নাম দিন',
+  'Enter a valid free delivery amount': 'ফ্রি ডেলিভারির জন্য সঠিক পরিমাণ দিন',
   'Add at least one delivery zone': 'অন্তত একটি ডেলিভারি জোন যোগ করুন',
   'Delivery settings saved': 'ডেলিভারি সেটিংস সেভ হয়েছে',
   'Retry': 'আবার চেষ্টা করুন',
@@ -209,4 +196,15 @@ const Map<String, String> bnMore = {
   'You already have a request waiting for {store}.': '{store}-এর জন্য আপনার একটি রিকোয়েস্ট অপেক্ষায় আছে।',
   "You're signed in as {name}. Log out first to join another store with a new account.":
       'আপনি {name} হিসেবে সাইন ইন করা আছেন। নতুন অ্যাকাউন্ট দিয়ে অন্য স্টোরে যোগ দিতে আগে লগ আউট করুন।',
+  'Delete account': 'অ্যাকাউন্ট মুছুন',
+  'Delete your account?': 'আপনার অ্যাকাউন্ট মুছবেন?',
+  'Enter your password': 'পাসওয়ার্ড দিন',
+  'Deleting...': 'মোছা হচ্ছে...',
+  'These stores close now, for your team too: {stores}': 'এই স্টোরগুলো এখনই বন্ধ হবে, আপনার টিমের জন্যও: {stores}',
+  'After 30 days your account and all their products, orders, customers and photos are erased for good.':
+      '৩০ দিন পর আপনার অ্যাকাউন্ট এবং স্টোরগুলোর সব পণ্য, অর্ডার, কাস্টমার ও ছবি চিরতরে মুছে যাবে।',
+  'You lose access now. After 30 days your account is erased for good. The stores you work in stay open.':
+      'আপনি এখনই আর ঢুকতে পারবেন না। ৩০ দিন পর আপনার অ্যাকাউন্ট চিরতরে মুছে যাবে। আপনি যেসব স্টোরে কাজ করেন সেগুলো খোলা থাকবে।',
+  'Your account is closed. Everything is erased on {date}. To undo it, write to info@kenabecha.store.':
+      'আপনার অ্যাকাউন্ট বন্ধ হয়েছে। {date} তারিখে সবকিছু মুছে যাবে। ফিরিয়ে আনতে info@kenabecha.store ঠিকানায় লিখুন।',
 };

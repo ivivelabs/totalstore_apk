@@ -37,6 +37,8 @@ class _MerchantAppState extends State<MerchantApp> {
   void _sync() {
     final id = api.loggedIn ? api.store?.id : null;
     if (id == _watching) return;
+    // Screens opened for the previous login or store would sit on top of the new one.
+    if (_watching != null) navigatorKey.currentState?.popUntil((r) => r.isFirst);
     _watching = id;
     id == null ? notifier.stop() : notifier.start();
   }
@@ -60,7 +62,7 @@ class _MerchantAppState extends State<MerchantApp> {
             builder: (_, _) {
               if (!api.ready || (!api.loggedIn && !join.ready)) return const Scaffold(body: Center(child: CircularProgressIndicator()));
               if (!api.loggedIn) return _signedOut();
-              if (api.store == null) return const StorePickerScreen();
+              if (api.store == null) return StorePickerScreen(); // not const, see _signedOut
               return Shell(key: ValueKey('${api.store!.id}-${lang.code}'));
             },
           ),
@@ -69,7 +71,8 @@ class _MerchantAppState extends State<MerchantApp> {
 
   /// Not signed in: a join request in progress (from an invite link) shows its step, otherwise the sign-in screen.
   /// The join screens read [join] while building, so they're made fresh (not const) on every change: a const
-  /// widget would be skipped and keep showing old state (e.g. a spinner after the invite has loaded).
+  /// widget would be skipped and keep showing old state (e.g. a spinner after the invite has loaded, or the
+  /// old language).
   // ignore_for_file: prefer_const_constructors
   Widget _signedOut() {
     if (join.key != null) {
@@ -80,6 +83,6 @@ class _MerchantAppState extends State<MerchantApp> {
       };
     }
     if (join.token != null) return JoinRequestScreen();
-    return const LoginScreen();
+    return LoginScreen();
   }
 }

@@ -145,6 +145,7 @@ const Map<String, String> bnCatalog = {
 
   // Customers
   'Customers': 'কাস্টমার',
+  'No customers found.': 'কোনো কাস্টমার পাওয়া যায়নি।',
   'Search name or phone...': 'নাম বা ফোন নম্বর দিয়ে সার্চ করুন...',
   '{n} orders': '{n}টি অর্ডার',
   'Verified Buyer': 'ভেরিফায়েড কাস্টমার',

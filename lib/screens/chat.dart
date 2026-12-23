@@ -43,6 +43,8 @@ class _ChatPanelState extends State<ChatPanel> {
   @override
   void dispose() {
     timer?.cancel();
+    text.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -75,7 +77,8 @@ class _ChatPanelState extends State<ChatPanel> {
         if (!opened) return;
       }
       await api.sendChat(o.id, body, channel: channel, photo: photo, photoName: photoName);
-      text.clear();
+      if (!mounted) return;
+      if (text.text.trim() == body) text.clear(); // keep what was typed while sending
       await load();
     } on ApiException catch (e) {
       if (mounted) toast(context, channel == 'sms' ? tr('SMS could not be sent. {error}', {'error': e.message}) : e.message);
@@ -87,9 +90,13 @@ class _ChatPanelState extends State<ChatPanel> {
 
   Future<void> attach() async {
     if (channel != 'chat') setState(() => channel = 'chat'); // photos only travel through the order chat
-    final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 82);
-    if (x == null) return;
-    await send(photo: await x.readAsBytes(), photoName: x.name.isEmpty ? 'photo.jpg' : x.name);
+    final photo = await tryPick(context, () async {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 82);
+      return x == null ? null : (await x.readAsBytes(), x.name);
+    });
+    if (photo == null || !mounted) return;
+    final (bytes, name) = photo;
+    await send(photo: bytes, photoName: name.isEmpty ? 'photo.jpg' : name);
   }
 
   Future<void> quickReplies() async {
@@ -129,7 +136,7 @@ class _ChatPanelState extends State<ChatPanel> {
         ),
       ),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       text.text = picked.text;
       text.selection = TextSelection.collapsed(offset: picked.text.length);

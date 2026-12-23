@@ -5,6 +5,7 @@ import '../pay_badge.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../i18n.dart';
+import 'create_order.dart';
 import 'order_detail.dart';
 
 class OrderConfirmationScreen extends StatelessWidget {
@@ -67,8 +68,6 @@ class OrderConfirmationScreen extends StatelessWidget {
         AppCard(
           padding: EdgeInsets.zero,
           child: Column(children: [
-            _action(Icons.print_outlined, tr('Print Invoice / Packing Slip'), tr('Download PDF or print receipt'), () => soon(context, tr('Invoice printing'))),
-            const Divider(height: 1, color: C.line),
             _action(Icons.share_outlined, tr('Share Receipt with Buyer'), tr('Copy the receipt to send by WhatsApp / SMS'), () {
               Clipboard.setData(ClipboardData(text: receiptText(o)));
               toast(context, tr('Receipt copied'));
@@ -81,7 +80,7 @@ class OrderConfirmationScreen extends StatelessWidget {
       bottomNavigationBar: BottomAction(children: [
         PrimaryButton(tr('Go to Order Details'), icon: Icons.arrow_forward, trailingIcon: true, onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(o.id)))),
         const SizedBox(height: 8),
-        GhostButton(tr('Create Another Order'), icon: Icons.add, onPressed: () => Navigator.popUntil(context, (r) => r.isFirst)),
+        GhostButton(tr('Create Another Order'), icon: Icons.add, onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const CreateOrderScreen()))),
         TextButton(onPressed: () => Navigator.popUntil(context, (r) => r.isFirst), child: Text(tr('Back to Orders List'), style: const TextStyle(color: C.sub, fontSize: 12))),
       ]),
     );

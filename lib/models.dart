@@ -15,7 +15,7 @@ String money(num v) {
 String initialsOf(String name) {
   final p = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
   if (p.isEmpty) return '?';
-  return p.take(2).map((e) => e[0].toUpperCase()).join();
+  return p.take(2).map((e) => e.characters.first.toUpperCase()).join();
 }
 
 String timeAgo(String? iso) {
@@ -112,9 +112,9 @@ class CallLog {
   CallLog(Map j)
       : outcome = '${j['outcome']}',
         label = '${j['label'] ?? j['outcome']}',
-        note = '${j['note'] ?? ''}'.replaceAll('null', ''),
-        phone = '${j['phone'] ?? ''}'.replaceAll('null', ''),
-        calledBy = '${j['called_by'] ?? ''}'.replaceAll('null', ''),
+        note = '${j['note'] ?? ''}',
+        phone = '${j['phone'] ?? ''}',
+        calledBy = '${j['called_by'] ?? ''}',
         at = '${j['at'] ?? ''}';
 
   /// The customer was reached.
@@ -271,8 +271,8 @@ class OrderLine {
   final int quantity;
   OrderLine(Map j)
       : name = '${j['name']}',
-        variant = '${j['variant'] ?? ''}'.replaceAll('null', ''),
-        sku = '${j['sku'] ?? ''}'.replaceAll('null', ''),
+        variant = '${j['variant'] ?? ''}',
+        sku = '${j['sku'] ?? ''}',
         price = _d(j['price']),
         total = _d(j['total']),
         quantity = _i(j['quantity']);
@@ -282,8 +282,8 @@ class TimelineEvent {
   final String title, description, actor, at;
   TimelineEvent(Map j)
       : title = '${j['title']}',
-        description = '${j['description'] ?? ''}'.replaceAll('null', ''),
-        actor = '${j['actor'] ?? ''}'.replaceAll('null', ''),
+        description = '${j['description'] ?? ''}',
+        actor = '${j['actor'] ?? ''}',
         at = '${j['at'] ?? ''}';
 }
 
@@ -306,17 +306,17 @@ class OrderDetail extends OrderSummary {
         discount = _d(j['discount']),
         shippingFee = _d(j['shipping_fee']),
         tax = _d(j['tax']),
-        notes = '${j['notes'] ?? ''}'.replaceAll('null', ''),
-        tracking = '${j['tracking_number'] ?? ''}'.replaceAll('null', ''),
-        courier = '${j['courier_provider'] ?? ''}'.replaceAll('null', ''),
+        notes = '${j['notes'] ?? ''}',
+        tracking = '${j['tracking_number'] ?? ''}',
+        courier = '${j['courier_provider'] ?? ''}',
         customerOrders = _i(j['customer_orders_count']),
         verified = j['customer_verified'] == true,
         bkashAwaiting = j['bkash_awaiting'] == true,
-        paymentLink = '${j['payment_link'] ?? ''}'.replaceAll('null', ''),
+        paymentLink = '${j['payment_link'] ?? ''}',
         payGateway = '${j['payment']?['gateway'] ?? ''}',
-        trxId = '${j['payment']?['transaction_id'] ?? ''}'.replaceAll('null', ''),
-        payerNumber = '${j['payment']?['payer_number'] ?? ''}'.replaceAll('null', ''),
-        zone = '${j['shipping_zone'] ?? ''}'.replaceAll('null', ''),
+        trxId = '${j['payment']?['transaction_id'] ?? ''}',
+        payerNumber = '${j['payment']?['payer_number'] ?? ''}',
+        zone = '${j['shipping_zone'] ?? ''}',
         items = [for (final e in j['items'] ?? []) OrderLine(e)],
         timeline = [for (final e in j['timeline'] ?? []) TimelineEvent(e)],
         courierInfo = j['courier'] is Map ? CourierInfo(j['courier']) : null,
@@ -337,7 +337,7 @@ class ProductItem {
       : id = _i(j['id']),
         stock = _i(j['stock_qty']),
         title = '${j['title']}',
-        sku = '${j['sku'] ?? ''}'.replaceAll('null', ''),
+        sku = '${j['sku'] ?? ''}',
         status = '${j['status'] ?? 'active'}',
         price = _d(j['price']),
         imageUrl = j['image_url'] as String?,
@@ -359,7 +359,7 @@ class ProductDetail extends ProductItem {
   ProductDetail(super.j)
       : regularPrice = _d(j['regular_price']),
         salePrice = j['sale_price'] == null ? null : _d(j['sale_price']),
-        description = '${j['description'] ?? ''}'.replaceAll('null', ''),
+        description = '${j['description'] ?? ''}',
         type = '${j['type'] ?? 'simple'}',
         simple = j['simple'] != false,
         categoryIds = [for (final c in j['category_ids'] ?? []) _i(c)],
@@ -378,11 +378,11 @@ class CustomerItem {
       : id = j['id'] == null ? null : _i(j['id']),
         totalOrders = _i(j['total_orders']),
         returns = _i(j['returns']),
-        name = '${j['name']}',
+        name = '${j['name'] ?? tr('Customer')}',
         phone = '${j['phone'] ?? ''}',
-        email = '${j['email'] ?? ''}'.replaceAll('null', ''),
-        address = '${j['address'] ?? ''}'.replaceAll('null', ''),
-        city = '${j['city'] ?? ''}'.replaceAll('null', ''),
+        email = '${j['email'] ?? ''}',
+        address = '${j['address'] ?? ''}',
+        city = '${j['city'] ?? ''}',
         totalSpent = _d(j['total_spent']),
         verified = j['verified'] == true,
         lastOrderAt = j['last_order_at'] as String?,
@@ -410,7 +410,7 @@ class ChatMessage {
         channel = '${j['channel']}',
         body = '${j['body']}',
         status = '${j['status']}',
-        sentBy = '${j['sent_by'] ?? ''}'.replaceAll('null', ''),
+        sentBy = '${j['sent_by'] ?? ''}',
         at = '${j['at'] ?? ''}',
         photo = j['photo'] as String?,
         read = j['read'] != false;
@@ -428,7 +428,7 @@ class ChatThread {
         unread = _i(j['unread']),
         orderNumber = '${j['order_number']}',
         customerName = '${j['customer_name'] ?? tr('Customer')}',
-        customerPhone = '${j['customer_phone'] ?? ''}'.replaceAll('null', ''),
+        customerPhone = '${j['customer_phone'] ?? ''}',
         last = ChatMessage(j['last']);
   String get shortNumber => orderNumber.split('-').last;
 }
@@ -454,7 +454,7 @@ class CourierInfo {
   CourierInfo(Map j)
       : provider = '${j['provider'] ?? ''}',
         providerName = '${j['provider_name'] ?? j['provider'] ?? ''}',
-        consignmentId = '${j['consignment_id'] ?? ''}'.replaceAll('null', ''),
+        consignmentId = '${j['consignment_id'] ?? ''}',
         status = '${j['status'] ?? ''}',
         statusLabel = '${j['status_label'] ?? ''}',
         codAmount = j['cod_amount'] == null ? null : _d(j['cod_amount']),
@@ -473,8 +473,8 @@ class Place {
   Place(Map j)
       : id = _i(j['id']),
         name = '${j['name'] ?? ''}',
-        district = '${j['district'] ?? ''}'.replaceAll('null', ''),
-        postCode = '${j['post_code'] ?? ''}'.replaceAll('null', '');
+        district = '${j['district'] ?? ''}',
+        postCode = '${j['post_code'] ?? ''}';
 }
 
 /// Couriers this store can use, and choices pre-filled for one order.

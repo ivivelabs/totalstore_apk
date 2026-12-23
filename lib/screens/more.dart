@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../i18n.dart';
 import '../models.dart';
@@ -9,6 +10,9 @@ import 'delivery_settings.dart';
 import 'payment_settings.dart';
 import 'profile.dart';
 import 'sales.dart';
+
+/// Shown at the bottom of the screen. A test keeps it equal to the version in pubspec.yaml.
+const appVersion = '1.0.0';
 
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
@@ -25,17 +29,9 @@ class MoreScreen extends StatelessWidget {
               StoreMark(url: s?.logoUrl, size: 26),
               const SizedBox(width: 8),
               Flexible(child: Text(s?.name ?? 'KenaBecha', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800))),
-              const Spacer(),
-              const Icon(Icons.search),
-              const SizedBox(width: 14),
-              GestureDetector(onTap: () => soon(context, tr('Help')), child: const Icon(Icons.help_outline)),
             ]),
             const SizedBox(height: 14),
-            Row(children: [
-              Text(tr('More'), style: Txt.title()),
-              const Spacer(),
-              Pill(tr('Accepting Orders'), C.green),
-            ]),
+            Text(tr('More'), style: Txt.title()),
             const SizedBox(height: 12),
             AppCard(
               onTap: () => _switchStore(context),
@@ -68,11 +64,7 @@ class MoreScreen extends StatelessWidget {
                   Icon(api.stores.length > 1 ? Icons.swap_horiz : Icons.chevron_right, color: C.sub),
                 ]),
                 const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(child: _kpi(tr('MERCHANT LEVEL'), '—')),
-                  const SizedBox(width: 10),
-                  Expanded(child: _kpi(tr('FULFILLMENT RATE'), st.fulfillmentRate == null ? '—' : '${n(st.fulfillmentRate)}%')),
-                ]),
+                SizedBox(width: double.infinity, child: _kpi(tr('FULFILLMENT RATE'), st.fulfillmentRate == null ? '—' : '${n(st.fulfillmentRate)}%')),
               ]),
             ),
             SectionLabel(tr('Business')),
@@ -88,13 +80,9 @@ class MoreScreen extends StatelessWidget {
             AppCard(
               padding: EdgeInsets.zero,
               child: Column(children: [
-                _row(Icons.storefront_outlined, tr('Store Profile & Hours'), tr('Not set'), null, () => soon(context, tr('Store profile'))),
-                const Divider(height: 1, color: C.line),
                 _row(Icons.local_shipping_outlined, tr('Delivery Settings'), tr('Zones, fees & couriers'), null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeliverySettingsScreen()))),
                 const Divider(height: 1, color: C.line),
                 _row(Icons.payments_outlined, tr('Payment Methods'), tr('Cash, bKash, cards, bank transfer'), null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentSettingsScreen()))),
-                const Divider(height: 1, color: C.line),
-                _row(Icons.warehouse_outlined, tr('Inventory & Warehouses'), tr('Catalog stock'), null, () => soon(context, tr('Warehouses'))),
               ]),
             ),
             SectionLabel(tr('Preferences & app')),
@@ -103,11 +91,11 @@ class MoreScreen extends StatelessWidget {
               child: Column(children: [
                 _row(Icons.translate, tr('Language'), lang.isBangla ? 'বাংলা' : 'English', null, () => showLanguagePicker(context)),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.notifications_none, tr('Push Notifications'), tr('Orders, Messages'), null, () => soon(context, tr('Push notifications'))),
-                const Divider(height: 1, color: C.line),
                 _row(Icons.person_outline, tr('My Profile'), tr('Photo and name'), null, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen()))),
                 const Divider(height: 1, color: C.line),
-                _row(Icons.help_outline, tr('Help & Support'), null, null, () => soon(context, tr('Support'))),
+                _row(Icons.help_outline, tr('Help & Support'), 'info@kenabecha.store', null, () => _open(context, Uri(scheme: 'mailto', path: 'info@kenabecha.store'))),
+                const Divider(height: 1, color: C.line),
+                _row(Icons.privacy_tip_outlined, tr('Privacy Policy'), null, null, () => _open(context, Uri.https('kenabecha.store', '/privacy'))),
               ]),
             ),
             const SizedBox(height: 4),
@@ -121,7 +109,7 @@ class MoreScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const Center(child: Text('KenaBecha Merchant v1.0.0', style: TextStyle(fontSize: 11, color: C.sub))),
+            const Center(child: Text('KenaBecha Merchant v$appVersion', style: TextStyle(fontSize: 11, color: C.sub))),
           ]),
         ),
       ),
@@ -150,4 +138,8 @@ class MoreScreen extends StatelessWidget {
 
   void _switchStore(BuildContext context) => showStoreSwitcher(context);
 
+  Future<void> _open(BuildContext context, Uri uri) async {
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!ok && context.mounted) toast(context, tr('Could not open {link}', {'link': uri.scheme == 'mailto' ? uri.path : '$uri'}));
+  }
 }

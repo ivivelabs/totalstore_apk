@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../i18n.dart';
+import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -16,7 +17,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool busy = false, hide = true;
   String? error;
 
+  @override
+  void dispose() {
+    email.dispose();
+    pass.dispose();
+    super.dispose();
+  }
+
   Future<void> submit() async {
+    if (busy) return; // the keyboard's Done key works while the button is off
     setState(() {
       busy = true;
       error = null;
@@ -111,7 +120,7 @@ class StorePickerScreen extends StatelessWidget {
                   AppCard(
                     onTap: () => api.selectStore(s),
                     child: Row(children: [
-                      Avatar(s.name.substring(0, 1), size: 40),
+                      Avatar(initialsOf(s.name), size: 40),
                       const SizedBox(width: 12),
                       Expanded(child: Text(s.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
                       if (s.isOwner) Tag(tr('Owner')),

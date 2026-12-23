@@ -17,6 +17,7 @@ class SendCourierScreen extends StatefulWidget {
 class _SendCourierScreenState extends State<SendCourierScreen> {
   CourierOptions? opts;
   Object? error;
+  bool listFailed = false;
   String provider = '';
   bool sending = false;
   final weight = TextEditingController();
@@ -45,6 +46,7 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
   Future<void> _load() async {
     try {
       final o = await api.courierOptions(widget.orderId);
+      if (!mounted) return;
       setState(() {
         opts = o;
         error = null;
@@ -56,29 +58,40 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
       });
       _loadProviderData();
     } catch (e) {
-      setState(() => error = e);
+      if (mounted) setState(() => error = e);
     }
   }
 
   Future<void> _loadProviderData() async {
+    if (listFailed) setState(() => listFailed = false);
     try {
       if (provider == 'pathao' && cities.isEmpty) {
         final c = await api.courierLocations('pathao', 'city');
+        if (!mounted) return;
         setState(() => cities = c);
         if (cityId != null) await _loadZones(keepZone: true);
       }
       if (provider == 'redx' && redxAreas.isEmpty) {
         final a = await api.courierLocations('redx', 'area');
+        if (!mounted) return;
         setState(() => redxAreas = a);
       }
     } catch (_) {
-      // Lists are a convenience; booking still works (Pathao reads the address itself).
+      // Pathao reads the address itself, so booking still works; RedX needs an area and offers a retry.
+      if (mounted) setState(() => listFailed = true);
     }
   }
 
   Future<void> _loadZones({bool keepZone = false}) async {
     if (cityId == null) return setState(() => (zones = [], zoneId = null));
-    final z = await api.courierLocations('pathao', 'zone', parent: cityId);
+    final city = cityId;
+    List<Place> z = [];
+    try {
+      z = await api.courierLocations('pathao', 'zone', parent: city);
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    }
+    if (!mounted || city != cityId) return;
     setState(() {
       zones = z;
       if (!keepZone || !z.any((e) => e.id == zoneId)) zoneId = null;
@@ -100,12 +113,17 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
       toast(context, tr('Choose the RedX delivery area'));
       return;
     }
+    final kg = double.tryParse(weight.text.trim());
+    if (weight.text.trim().isNotEmpty && (kg == null || kg < 0.1 || kg > 50)) {
+      toast(context, tr('Enter a weight between 0.1 and 50 kg'));
+      return;
+    }
     setState(() => sending = true);
     try {
       final message = await api.sendToCourier(
         widget.orderId,
         provider,
-        weight: double.tryParse(weight.text.trim()),
+        weight: kg,
         note: note.text.trim(),
         city: provider == 'pathao' ? cityId : null,
         zone: provider == 'pathao' ? zoneId : null,
@@ -221,11 +239,11 @@ class _SendCourierScreenState extends State<SendCourierScreen> {
                     SectionLabel(tr('Delivery area')),
                     AppCard(
                       child: InkWell(
-                        onTap: redxAreas.isEmpty ? null : _pickRedxArea,
+                        onTap: redxAreas.isNotEmpty ? _pickRedxArea : (listFailed ? _loadProviderData : null),
                         child: Row(children: [
                           Expanded(
                             child: Text(
-                              redxArea == null ? tr(redxAreas.isEmpty ? 'Loading RedX areas…' : 'Choose area') : redxArea!.name,
+                              redxArea == null ? tr(redxAreas.isNotEmpty ? 'Choose area' : (listFailed ? 'Could not load the areas. Tap to retry.' : 'Loading RedX areas…')) : redxArea!.name,
                               style: TextStyle(fontWeight: FontWeight.w600, color: redxArea == null ? C.sub : C.text),
                             ),
                           ),

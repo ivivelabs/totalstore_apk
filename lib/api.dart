@@ -82,7 +82,7 @@ class Api extends ChangeNotifier {
       }
       await p.setString('token', token!);
       if (session != null) await p.setString('session', jsonEncode(session));
-      if (store != null) await p.setInt('store', store!.id);
+      store == null ? await p.remove('store') : await p.setInt('store', store!.id);
     } catch (_) {}
   }
 
@@ -139,29 +139,8 @@ class Api extends ChangeNotifier {
   Future<void> removeAvatar() async => _setUser(await _req('DELETE', '/auth/avatar'));
 
   /// Uploads a new profile photo (replaces the old one).
-  Future<void> uploadAvatar(List<int> bytes, String filename) async {
-    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/auth/avatar'))
-      ..headers.addAll(authHeaders)
-      ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: filename));
-    http.Response res;
-    try {
-      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
-    } on TimeoutException {
-      throw ApiException(tr('Upload took too long. Try a smaller photo.'));
-    } catch (_) {
-      throw ApiException(tr('Cannot reach the server. Check your connection.'));
-    }
-    dynamic j;
-    try {
-      j = jsonDecode(res.body);
-    } catch (_) {}
-    if (res.statusCode >= 400) {
-      final errs = j is Map ? j['errors'] : null;
-      final first = errs is Map && errs.isNotEmpty ? (errs.values.first as List).first : null;
-      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? tr('Could not upload the photo ({code})', {'code': res.statusCode})}', res.statusCode);
-    }
-    await _setUser(j);
-  }
+  Future<void> uploadAvatar(List<int> bytes, String filename) async =>
+      _setUser(await _upload('/auth/avatar', {}, [('photo', bytes, filename)], failed: 'Could not upload the photo ({code})'));
 
   Future<void> selectStore(Store s) async {
     store = s;
@@ -170,16 +149,31 @@ class Api extends ChangeNotifier {
   }
 
   Future<void> registerDevice(String fcmToken) async {
-    await _req('POST', '/devices', body: {'token': fcmToken, 'platform': 'android'});
+    await _req('POST', '/devices', body: {'token': fcmToken, 'platform': defaultTargetPlatform.name.toLowerCase()});
     deviceToken = fcmToken;
   }
 
   Future<void> logout() async {
+    // Best effort, each on its own: offline or not, the person is signed out of this phone.
     try {
-      if (deviceToken != null) await _req('DELETE', '/devices', body: {'token': deviceToken});
-      deviceToken = null;
-      await _req('POST', '/auth/logout');
+      if (deviceToken != null) await _req('DELETE', '/devices', body: {'token': deviceToken}).timeout(const Duration(seconds: 5));
     } catch (_) {}
+    try {
+      if (loggedIn) await _req('POST', '/auth/logout').timeout(const Duration(seconds: 5));
+    } catch (_) {}
+    await _signOut();
+  }
+
+  /// Closes the account and the stores it owns, then signs out. Returns the day everything is erased.
+  Future<String> deleteAccount(String password) async {
+    final j = await _req('DELETE', '/auth/account', body: {'password': password});
+    await _signOut();
+    return '${j['erased_on']}';
+  }
+
+  /// Forgets the account on this phone and shows the sign-in screen.
+  Future<void> _signOut() async {
+    deviceToken = null;
     token = null;
     user = null;
     store = null;
@@ -189,6 +183,7 @@ class Api extends ChangeNotifier {
   }
 
   Future<dynamic> _req(String method, String path, {Map<String, String>? query, Map? body, bool auth = true}) async {
+    final sentToken = token;
     final uri = Uri.parse('$baseUrl$path').replace(queryParameters: query?..removeWhere((_, v) => v.isEmpty));
     final headers = {
       'Accept': 'application/json',
@@ -213,20 +208,32 @@ class Api extends ChangeNotifier {
     } catch (_) {
       throw ApiException(tr('Cannot reach the server. Check your connection.'));
     }
+    return _read(res, auth ? sentToken : null, 'Request failed ({code})');
+  }
+
+  /// The response's JSON, or an [ApiException] with the server's message. [sentToken] is the login the request
+  /// was sent with (null for requests without one); [failed] is shown when the server gives no message.
+  Future<dynamic> _read(http.Response res, String? sentToken, String failed) async {
     dynamic j;
+    var readable = true;
     try {
-      j = jsonDecode(res.body);
-    } catch (_) {}
-    if (res.statusCode == 401 && auth) {
-      token = null;
-      notifyListeners();
+      if (res.body.isNotEmpty) j = jsonDecode(res.body);
+    } catch (_) {
+      readable = false;
+    }
+    if (res.statusCode == 401 && sentToken != null) {
+      // A late answer for an older login must not sign out the person who has signed in since.
+      if (sentToken == token) await _signOut();
       throw ApiException(tr('Session expired. Please sign in again.'), 401);
     }
     if (res.statusCode >= 400) {
       final errs = j is Map ? j['errors'] : null;
-      final first = errs is Map && errs.isNotEmpty ? (errs.values.first as List).first : null;
-      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? tr('Request failed ({code})', {'code': res.statusCode})}', res.statusCode);
+      final e = errs is Map && errs.isNotEmpty ? errs.values.first : null;
+      final message = '${(e is List ? e.firstOrNull : e) ?? (j is Map ? j['message'] : null) ?? ''}';
+      throw ApiException(message.isEmpty ? tr(failed, {'code': res.statusCode}) : message, res.statusCode);
     }
+    // A 200 that isn't JSON is not our server: usually a Wi-Fi sign-in page.
+    if (!readable) throw ApiException(tr('Cannot reach the server. Check your connection.'));
     return j;
   }
 
@@ -291,14 +298,8 @@ class Api extends ChangeNotifier {
     if (photo == null) {
       return ChatMessage((await _req('POST', '/orders/$orderId/messages', body: {'body': body, 'channel': channel, 'direction': incoming ? 'in' : 'out'}))['data']);
     }
-    final req = http.MultipartRequest('POST', Uri.parse('$baseUrl/orders/$orderId/messages'))
-      ..headers.addAll(authHeaders)
-      ..fields.addAll({'body': body, 'channel': channel, 'direction': 'out'})
-      ..files.add(http.MultipartFile.fromBytes('image', photo, filename: photoName));
-    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 40)));
-    final j = jsonDecode(res.body);
-    if (res.statusCode >= 400) throw ApiException('${j is Map ? (j['message'] ?? tr('Upload failed')) : tr('Upload failed')}', res.statusCode);
-    return ChatMessage(j['data']);
+    final r = await _upload('/orders/$orderId/messages', {'body': body, 'channel': channel, 'direction': 'out'}, [('image', photo, photoName)], failed: 'Upload failed');
+    return ChatMessage(r['data']);
   }
 
   /// Headers for loading private files (chat photos) with Image.network.
@@ -372,38 +373,30 @@ class Api extends ChangeNotifier {
         for (var i = 0; i < categoryIds.length; i++) 'category_ids[$i]': '${categoryIds[i]}',
       }, photos));
 
-  /// POSTs [fields] and [photos] as one multipart request and returns the response's data.
-  Future<dynamic> _multipart(String path, Map<String, String> fields, List<(List<int>, String)> photos, {bool keepNoPhotos = false}) async {
+  /// POSTs [fields] and the product's [photos], and returns the response's data.
+  Future<dynamic> _multipart(String path, Map<String, String> fields, List<(List<int>, String)> photos, {bool keepNoPhotos = false}) async => (await _upload(
+        path,
+        {...fields, if (keepNoPhotos) 'keep_image_ids': ''},
+        [for (final (bytes, name) in photos) ('images[]', bytes, name)],
+        failed: 'Could not save product ({code})',
+      ))['data'];
+
+  /// POSTs [fields] and [files] (field, bytes, filename) as one multipart request and returns the response.
+  Future<dynamic> _upload(String path, Map<String, String> fields, List<(String, List<int>, String)> files, {required String failed}) async {
+    final sentToken = token;
     final req = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'))
       ..headers.addAll(authHeaders)
-      ..fields.addAll(fields);
-    if (keepNoPhotos) req.fields['keep_image_ids'] = '';
-    for (final (bytes, name) in photos) {
-      req.files.add(http.MultipartFile.fromBytes('images[]', bytes, filename: name));
-    }
+      ..fields.addAll(fields)
+      ..files.addAll([for (final (field, bytes, name) in files) http.MultipartFile.fromBytes(field, bytes, filename: name)]);
     http.Response res;
     try {
-      res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 60)));
+      res = await (() async => http.Response.fromStream(await req.send()))().timeout(const Duration(seconds: 60));
     } on TimeoutException {
       throw ApiException(tr('Upload took too long. Try fewer or smaller photos.'));
     } catch (_) {
       throw ApiException(tr('Cannot reach the server. Check your connection.'));
     }
-    dynamic j;
-    try {
-      j = jsonDecode(res.body);
-    } catch (_) {}
-    if (res.statusCode == 401) {
-      token = null;
-      notifyListeners();
-      throw ApiException(tr('Session expired. Please sign in again.'), 401);
-    }
-    if (res.statusCode >= 400) {
-      final errs = j is Map ? j['errors'] : null;
-      final first = errs is Map && errs.isNotEmpty ? (errs.values.first as List).first : null;
-      throw ApiException('${first ?? (j is Map ? j['message'] : null) ?? tr('Could not save product ({code})', {'code': res.statusCode})}', res.statusCode);
-    }
-    return j['data'];
+    return _read(res, sentToken, failed);
   }
 
   Future<List<ProdCategory>> categories() async => [for (final e in (await _req('GET', '/categories'))['data']) ProdCategory(e)];
@@ -425,15 +418,17 @@ class Api extends ChangeNotifier {
 
   Future<CustomerItem> customer(int id) async => CustomerItem((await _req('GET', '/customers/$id'))['data']);
 
+  /// [attempt] identifies one Create Order screen, so a retry of the same order isn't created twice.
   Future<OrderDetail> createOrder({
     required Map customer,
     required List<CartLine> lines,
     required double shippingFee,
     required String zone,
     required bool bkash,
+    required String attempt,
     String? notes,
   }) async {
-    final r = await _req('POST', '/orders', body: {
+    final body = {
       'customer': customer,
       'items': [
         for (final l in lines) {'product_id': l.product.id, 'product_name': l.product.title, 'price': l.product.price, 'quantity': l.qty}
@@ -446,7 +441,9 @@ class Api extends ChangeNotifier {
       'payment_method': bkash ? 'bkash' : 'cod',
       'payment_status': 'pending',
       if (notes != null && notes.isNotEmpty) 'notes': notes,
-    });
+    };
+    // Sending the same order again (after a timeout) returns the first one instead of creating a second.
+    final r = await _req('POST', '/orders', body: {...body, 'idempotency_key': '$attempt-${jsonEncode(body).hashCode}'});
     return OrderDetail(r['data']);
   }
 }

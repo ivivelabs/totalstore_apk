@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../models.dart';
@@ -9,12 +10,17 @@ import 'catalog.dart';
 import '../notifier.dart';
 import 'order_confirmation.dart';
 
-/// Delivery options come from the backend's shipping zones (config store.shipping_zones).
-const zones = [
-  ('inside_dhaka', 'Inside Dhaka', '24-48 hrs', 'Regular doorstep delivery by merchant fleet', 70),
-  ('sub_dhaka', 'Sub-Dhaka', '48-72 hrs', 'Delivery to nearby areas around Dhaka', 100),
-  ('outside_dhaka', 'Outside Dhaka', '3-5 days', 'Courier delivery across the country', 130),
-];
+/// The keys the backend uses for its standard zones, whose names it sends in the app's language.
+/// A store's own zones are sent by their name.
+String zoneKey(String label) => switch (label) {
+      'Inside Dhaka' || 'ঢাকার ভিতরে' => 'inside_dhaka',
+      'Sub-Dhaka' || 'ঢাকার উপকণ্ঠ' => 'sub_dhaka',
+      'Outside Dhaka' || 'ঢাকার বাইরে' => 'outside_dhaka',
+      _ => label,
+    };
+
+/// The delivery fee for an order of [subtotal]: free from the store's free-delivery amount up, like its checkout.
+double deliveryFee(double zoneFee, double subtotal, double? freeFrom) => freeFrom != null && freeFrom > 0 && subtotal >= freeFrom ? 0 : zoneFee;
 
 class CreateOrderScreen extends StatefulWidget {
   final CustomerItem? customer;
@@ -32,15 +38,41 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   int zone = 0;
   bool prepaid = false, busy = false;
 
+  /// Identifies this order when it is sent again after a timeout.
+  final attempt = '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}';
+
+  /// The store's delivery zones and whether it takes bKash; null until loaded.
+  DeliverySettings? delivery;
+  bool bkash = false;
+  Object? optionsError;
+
+  Future<void> loadOptions() async {
+    if (optionsError != null) setState(() => optionsError = null);
+    try {
+      final r = await Future.wait([api.deliverySettings(), api.paymentSettings()]);
+      if (!mounted) return;
+      setState(() {
+        delivery = r[0] as DeliverySettings;
+        bkash = (r[1] as PaymentSettings).methods.any((m) => m.id == 'bkash' && m.offered);
+      });
+    } catch (e) {
+      if (mounted) setState(() => optionsError = e);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    loadOptions();
     buyer = widget.customer;
     if (widget.product != null) cart.add(CartLine(widget.product!, 1));
   }
 
   double get subtotal => cart.fold(0, (a, l) => a + l.total);
-  double get fee => zones[zone].$5.toDouble();
+  double get fee {
+    final d = delivery;
+    return d == null || d.zones.isEmpty ? 0 : deliveryFee(d.zones[zone].fee, subtotal, d.freeShippingThreshold);
+  }
 
   Future<void> submit() async {
     final b = buyer!;
@@ -56,8 +88,9 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
         },
         lines: cart,
         shippingFee: fee,
-        zone: zones[zone].$1,
+        zone: zoneKey(delivery!.zones[zone].label),
         bkash: prepaid,
+        attempt: attempt,
         notes: notes,
       );
       notifier.markSeen(o.id);
@@ -87,7 +120,13 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
   @override
   Widget build(BuildContext context) {
     final count = const [1, 2, 4][step];
-    return Scaffold(
+    // Back goes to the previous step, so the order isn't lost by accident.
+    return PopScope(
+      canPop: step == 0,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && !busy) setState(() => step--);
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Column(children: [
           Text('${(api.store?.name ?? '').toUpperCase()} • ${tr('NEW ORDER')}', style: const TextStyle(fontSize: 9, color: C.sub, letterSpacing: .5)),
@@ -117,7 +156,12 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
             _ => _ReviewStep(
                 buyer: buyer!,
                 cart: cart,
+                delivery: delivery,
+                error: optionsError,
+                onRetry: loadOptions,
+                fee: fee,
                 zone: zone,
+                bkash: bkash,
                 prepaid: prepaid,
                 onZone: (v) => setState(() => zone = v),
                 onPrepaid: (v) => setState(() => prepaid = v),
@@ -141,12 +185,13 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> {
           PrimaryButton(tr('Continue to Delivery ({amount})', {'amount': money(subtotal)}), icon: Icons.arrow_forward, trailingIcon: true, onPressed: cart.isEmpty ? null : () => setState(() => step = 2)),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('Step 2/4'), style: const TextStyle(fontSize: 10, color: C.sub))),
         ] else ...[
-          PrimaryButton(busy ? tr('Creating...') : tr('Create Order ({amount})', {'amount': money(subtotal + fee)}), icon: Icons.check_circle_outline, onPressed: busy ? null : submit),
+          PrimaryButton(busy ? tr('Creating...') : tr('Create Order ({amount})', {'amount': money(subtotal + fee)}), icon: Icons.check_circle_outline, onPressed: busy || (delivery?.zones.isEmpty ?? true) ? null : submit),
           TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: Text(tr('Cancel'), style: const TextStyle(color: C.sub))),
         ],
         if (step > 0)
           Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: busy ? null : () => setState(() => step--), icon: const Icon(Icons.arrow_back, size: 14), label: Text(tr('Back')))),
       ]),
+      ),
     );
   }
 }
@@ -418,17 +463,21 @@ class _ProductStepState extends State<_ProductStep> {
 class _ReviewStep extends StatelessWidget {
   final CustomerItem buyer;
   final List<CartLine> cart;
+  final DeliverySettings? delivery;
+  final Object? error;
+  final VoidCallback onRetry;
+  final double fee;
   final int zone;
-  final bool prepaid;
+  final bool bkash, prepaid;
   final ValueChanged<int> onZone;
   final ValueChanged<bool> onPrepaid;
   final VoidCallback onEditBuyer;
-  const _ReviewStep({required this.buyer, required this.cart, required this.zone, required this.prepaid, required this.onZone, required this.onPrepaid, required this.onEditBuyer});
+  const _ReviewStep({required this.buyer, required this.cart, required this.delivery, required this.error, required this.onRetry, required this.fee, required this.zone, required this.bkash, required this.prepaid, required this.onZone, required this.onPrepaid, required this.onEditBuyer});
 
   @override
   Widget build(BuildContext context) {
     final sub = cart.fold<double>(0, (a, l) => a + l.total);
-    final fee = zones[zone].$5.toDouble();
+    final zones = delivery?.zones ?? const [];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Row(children: [Text(tr('Delivery & Review'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)), const Spacer(), Text(tr('75% Completed'), style: const TextStyle(fontSize: 11, color: C.sub))]),
       const SizedBox(height: 12),
@@ -458,6 +507,16 @@ class _ReviewStep extends StatelessWidget {
       AppCard(
         padding: EdgeInsets.zero,
         child: Column(children: [
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(children: [
+                Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
+                OutlinedButton(onPressed: onRetry, child: Text(tr('Retry'))),
+              ]),
+            )
+          else if (delivery == null)
+            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
           for (final (i, z) in zones.indexed) ...[
             if (i > 0) const Divider(height: 1, color: C.line),
             InkWell(
@@ -467,13 +526,8 @@ class _ReviewStep extends StatelessWidget {
                 child: Row(children: [
                   Icon(zone == i ? Icons.radio_button_checked : Icons.radio_button_off, color: zone == i ? C.primary : C.neutral),
                   const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [Text(tr(z.$2), style: const TextStyle(fontWeight: FontWeight.w800)), const SizedBox(width: 8), Tag(tr(z.$3))]),
-                      Text(tr(z.$4), style: const TextStyle(fontSize: 11, color: C.sub)),
-                    ]),
-                  ),
-                  Text(money(z.$5), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Expanded(child: Text(tr(z.label), style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Text(money(deliveryFee(z.fee, sub, delivery!.freeShippingThreshold)), style: const TextStyle(fontWeight: FontWeight.w800)),
                 ]),
               ),
             ),
@@ -485,16 +539,10 @@ class _ReviewStep extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: Column(children: [
           _pay(false, Pay.cod, tr('Cash on Delivery'), tr('Customer pays cash when the parcel arrives')),
-          const Divider(height: 1, color: C.line),
-          _pay(true, Pay.bkash, tr('bKash — pay before delivery'), tr('Customer gets a payment link by SMS. The order confirms itself when they pay.')),
-        ]),
-      ),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(children: [
-          Text(tr('Other wallets, coming soon:'), style: const TextStyle(fontSize: 11, color: C.sub)),
-          const SizedBox(width: 8),
-          for (final w in [Pay.nagad, Pay.rocket, Pay.upay]) ...[PayLogo(w, height: 18, muted: true), const SizedBox(width: 6)],
+          if (bkash) ...[
+            const Divider(height: 1, color: C.line),
+            _pay(true, Pay.bkash, tr('bKash — pay before delivery'), tr('Customer gets a payment link by SMS. The order confirms itself when they pay.')),
+          ],
         ]),
       ),
       SectionLabel(tr('Order summary'), trailing: Text(tr('{n} items', {'n': cart.length}), style: const TextStyle(fontSize: 11, color: C.sub))),

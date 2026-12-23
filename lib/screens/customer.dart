@@ -18,7 +18,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
   final items = <CustomerItem>[];
   String query = '';
   int page = 1;
-  bool more = false, loading = true;
+  bool more = false, loading = true, loadingMore = false;
   Object? error;
 
   @override
@@ -27,14 +27,25 @@ class _CustomersScreenState extends State<CustomersScreen> {
     refresh();
   }
 
+  /// Counts the list requests, so a slow answer to an older search or filter is dropped.
+  int asked = 0;
+
+  /// The search or filter changed: the old rows don't belong to it.
+  void restart() {
+    items.clear();
+    more = false;
+    refresh();
+  }
+
   Future<void> refresh() async {
+    final ask = ++asked;
     setState(() {
       loading = items.isEmpty;
       error = null;
     });
     try {
       final r = await api.customers(search: query);
-      if (!mounted) return;
+      if (!mounted || ask != asked) return;
       setState(() {
         items
           ..clear()
@@ -44,18 +55,26 @@ class _CustomersScreenState extends State<CustomersScreen> {
         loading = false;
       });
     } catch (e) {
-      if (mounted) setState(() => (error = e, loading = false));
+      if (mounted && ask == asked) setState(() => (error = e, loading = false));
     }
   }
 
   Future<void> loadMore() async {
-    final r = await api.customers(search: query, page: page + 1);
-    if (!mounted) return;
-    setState(() {
-      items.addAll(r.items);
-      more = r.more;
-      page++;
-    });
+    final ask = asked;
+    setState(() => loadingMore = true);
+    try {
+      final r = await api.customers(search: query, page: page + 1);
+      if (!mounted || ask != asked) return;
+      setState(() {
+        items.addAll(r.items);
+        more = r.more;
+        page++;
+      });
+    } catch (e) {
+      if (mounted) toast(context, '$e');
+    } finally {
+      if (mounted) setState(() => loadingMore = false);
+    }
   }
 
   @override
@@ -64,13 +83,20 @@ class _CustomersScreenState extends State<CustomersScreen> {
         body: RefreshIndicator(
           onRefresh: refresh,
           child: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
-            SearchField(tr('Search name or phone...'), scan: false, onSubmitted: (v) {
+            SearchField(tr('Search name or phone...'), onSubmitted: (v) {
               query = v.trim();
-              refresh();
+              restart();
             }),
             const SizedBox(height: 12),
             if (loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-            if (error != null) Center(child: Text('$error', style: const TextStyle(color: C.sub))),
+            if (error != null)
+              Center(
+                child: Column(children: [
+                  Text('$error', textAlign: TextAlign.center, style: const TextStyle(color: C.sub)),
+                  OutlinedButton(onPressed: refresh, child: Text(tr('Retry'))),
+                ]),
+              ),
+            if (!loading && error == null && items.isEmpty) Padding(padding: const EdgeInsets.all(40), child: Center(child: Text(tr('No customers found.'), style: const TextStyle(color: C.sub)))),
             for (final c in items)
               AppCard(
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerScreen(c.id!))),
@@ -86,7 +112,7 @@ class _CustomersScreenState extends State<CustomersScreen> {
                   Tag(tr('{n} orders', {'n': c.totalOrders})),
                 ]),
               ),
-            if (more) Center(child: TextButton(onPressed: loadMore, child: Text(tr('Load more')))),
+            if (more) Center(child: loadingMore ? const CircularProgressIndicator() : TextButton(onPressed: loadMore, child: Text(tr('Load more')))),
           ]),
         ),
       );
@@ -100,7 +126,7 @@ class CustomerScreen extends StatelessWidget {
   Widget build(BuildContext context) => Loader<CustomerItem>(
         load: () => api.customer(id),
         builder: (context, c, reload) => Scaffold(
-          appBar: AppBar(title: Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)), actions: const [Icon(Icons.more_vert), SizedBox(width: 8)]),
+          appBar: AppBar(title: Text(c.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           body: ListView(padding: const EdgeInsets.all(16), physics: const AlwaysScrollableScrollPhysics(), children: [
             AppCard(
               child: Column(children: [

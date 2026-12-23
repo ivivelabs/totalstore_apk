@@ -1,16 +1,30 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Firebase push: enabled once android/app/google-services.json is present.
-if (file("google-services.json").exists()) {
+val appId = "com.kenabecha.store"
+
+// Firebase push: enabled once android/app/google-services.json is present and was downloaded for this app ID.
+// Without it the app still works, but only announces new orders while it is running.
+val googleServices = file("google-services.json")
+if (googleServices.exists() && googleServices.readText().contains("\"$appId\"")) {
     apply(plugin = "com.google.gms.google-services")
+} else {
+    System.err.println("WARNING: google-services.json is not for $appId, so push notifications are OFF in this build.")
+}
+
+// Upload key for the Play Store. Create android/key.properties (never committed), see README.md.
+val keyProperties = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
-    namespace = "com.ivivelabs.totalshop"
+    namespace = appId
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,8 +35,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.ivivelabs.totalshop"
+        applicationId = appId
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -35,11 +48,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (!keyProperties.isEmpty) {
+            create("release") {
+                storeFile = rootProject.file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without key.properties the release build uses the debug key: fine for testing, refused by the Play Store.
+            signingConfig = signingConfigs.getByName(if (keyProperties.isEmpty) "debug" else "release")
         }
     }
 }

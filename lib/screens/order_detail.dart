@@ -80,7 +80,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               toast(context, tr('Order summary copied'));
             },
           ),
-          IconButton(icon: const Icon(Icons.more_vert), onPressed: () => soon(context, tr('More actions'))),
         ],
       ),
       body: RefreshIndicator(
@@ -224,6 +223,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
             child: Column(children: [
               KeyValue(tr('Subtotal'), money(o.subtotal)),
               if (o.discount > 0) KeyValue(tr('Discount'), '-${money(o.discount)}'),
+              if (o.tax > 0) KeyValue(tr('Tax'), money(o.tax)),
               KeyValue(tr('Delivery Fee'), money(o.shippingFee)),
               const Divider(color: C.line),
               KeyValue(tr('Total'), money(o.total), bold: true),

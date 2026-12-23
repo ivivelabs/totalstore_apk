@@ -72,7 +72,6 @@ class _FulfillmentScreenState extends State<FulfillmentScreen> {
           const SizedBox(width: 12),
           Text(tr('Order #{number}', {'number': order.shortNumber}), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         ]),
-        actions: const [Icon(Icons.search), SizedBox(width: 12)],
       ),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         AppCard(

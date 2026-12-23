@@ -80,13 +80,18 @@ class _DeliverySettingsScreenState extends State<DeliverySettingsScreen> {
     final list = <({String label, double fee})>[];
     for (final z in zones) {
       final label = z.label.text.trim();
-      if (label.isEmpty) continue;
+      if (label.isEmpty) {
+        if (z.fee.text.trim().isEmpty) continue;
+        return toast(context, tr('Enter a name for every delivery zone'));
+      }
       final fee = double.tryParse(z.fee.text.trim());
       if (fee == null || fee < 0) return toast(context, tr('Enter a delivery fee for "{zone}"', {'zone': label}));
       list.add((label: label, fee: fee));
     }
     if (list.isEmpty) return toast(context, tr('Add at least one delivery zone'));
     final threshold = freeOver.text.trim().isEmpty ? null : double.tryParse(freeOver.text.trim());
+    // Saving "no amount" for a mistyped one would switch free delivery off without a word.
+    if (freeOver.text.trim().isNotEmpty && (threshold == null || threshold < 0)) return toast(context, tr('Enter a valid free delivery amount'));
 
     setState(() => saving = true);
     try {
